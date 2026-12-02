@@ -17,79 +17,7 @@ Unlike traditional single-player productivity tools that suffer from severe clie
 
 ## 2. High-Level System Architecture
 
-```mermaid
-flowchart TD
-    subgraph ClientLayer["Frontend Client Application (Next.js 16 App Router)"]
-        UI["UI & Components (Tailwind CSS, GSAP, Lucide Icons)"]
-        Stores["State Management (Zustand: authStore, roomStore, timerStore)"]
-        TabSync["Multi-Tab IPC (BroadcastChannel / SingleTabGuard)"]
-        AudioSynthesizer["Web Audio Synthesizer (Zero-Asset Sine Waves)"]
-        SocketHook["Socket Hook & Reconciler (useRoomSocket)"]
-        ApiClient["REST HTTP Client (Credentials: Include)"]
-    end
-
-    subgraph TransportLayer["Communication & Gateway Layer"]
-        HttpStream["HTTP/1.1 & HTTP/2 (REST API + Cookie Auth)"]
-        WsStream["Persistent Full-Duplex WebSockets (Socket.IO Engine)"]
-    end
-
-    subgraph BackendLayer["Backend Server Application (Node.js & Express)"]
-        ExpressRouter["Express REST Router (/api/auth, /rooms, /tasks, /analytics)"]
-        SocketGateway["Socket.IO Gateway (Handshake Auth & Room Namespaces)"]
-        AuthMiddleware["JWT Cookie & Role Authorization Middleware"]
-        CompressionMiddleware["Native Compression Middleware (Gzip / Deflate)"]
-        
-        subgraph RealTimeEngines["In-Memory Real-Time Engines"]
-            TimerEngine["Authoritative Timer Engine (Global 1s Ticker)"]
-            MemoryTimerMap["RunningTimerMemory Map (<0.1ms Lookup)"]
-            EphemeralActivity["Ephemeral Room Activity Ring Buffer (Max 100/room)"]
-            PresenceTracker["Heartbeat Presence Tracker (Map<roomId, Set<userId>>)"]
-        end
-
-        subgraph ServiceLayer["Domain Services"]
-            AuthService["AuthService (Bcrypt, JWT Sign/Verify)"]
-            RoomService["RoomService (CRUD & RBAC)"]
-            TaskService["TaskService (Kanban Concurrency & Position)"]
-            AnalyticsService["AnalyticsService (Dynamic Streak Engine)"]
-        end
-
-        PrismaClient["Prisma ORM Client (Connection Pooling)"]
-    end
-
-    subgraph DataStorageLayer["Persistence Layer (PostgreSQL 16)"]
-        PostgresDB[("PostgreSQL 16 Relational Database<br/>(Prisma Schema)")]
-    end
-
-    %% Client Internal Connections
-    UI --> Stores
-    Stores --> TabSync
-    Stores --> AudioSynthesizer
-    Stores --> SocketHook
-    Stores --> ApiClient
-
-    %% Client to Transport
-    ApiClient -->|JSON over HTTPS| HttpStream
-    SocketHook -->|Bi-directional Frames| WsStream
-
-    %% Transport to Backend
-    HttpStream --> CompressionMiddleware
-    CompressionMiddleware --> AuthMiddleware
-    AuthMiddleware --> ExpressRouter
-    ExpressRouter --> ServiceLayer
-
-    WsStream --> SocketGateway
-    SocketGateway --> AuthMiddleware
-    SocketGateway <--> RealTimeEngines
-    SocketGateway --> ServiceLayer
-
-    %% Service to Storage
-    ServiceLayer --> PrismaClient
-    TimerEngine --> PrismaClient
-    TimerEngine <--> MemoryTimerMap
-    SocketGateway <--> EphemeralActivity
-    SocketGateway <--> PresenceTracker
-    PrismaClient --> PostgresDB
-```
+![StudyFlow High-Level System Architecture](./system-architecture-diagram.png)
 
 ---
 
@@ -145,27 +73,7 @@ StudyFlow utilizes [Zustand](https://github.com/pmndrs/zustand) for client state
 
 ### 3.3 Multi-Tab Concurrency Guard (`SingleTabGuard`)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor User
-    participant TabA as Browser Tab A (Active)
-    participant Channel as BroadcastChannel ("studyflow_tab_sync")
-    participant TabB as Browser Tab B (Newly Opened)
-
-    TabA->>Channel: postMessage({ type: "CLAIM_TAB", tabId: "tab_1" })
-    Note over TabA: Tab A holds active lock
-    User->>TabB: Opens StudyFlow in Tab B
-    TabB->>Channel: postMessage({ type: "REQUEST_ACTIVE_TAB" })
-    TabA->>Channel: postMessage({ type: "I_AM_ACTIVE", activeTabId: "tab_1" })
-    TabB->>TabB: Detects another tab is active
-    TabB->>User: Displays SingleTabGuard Modal ("StudyFlow is open in another tab")
-    Note over TabB: Disables redundant Socket connection & audio
-    User->>TabB: Clicks "Use StudyFlow Here"
-    TabB->>Channel: postMessage({ type: "CLAIM_TAB", tabId: "tab_2" })
-    TabA->>TabA: Receives claim; yields lock and displays guard modal
-    TabB->>TabB: Connects socket and resumes full interactivity
-```
+![StudyFlow Multi-Tab Concurrency Guard Sequence Diagram](./single-tab-guard-sequence.png)
 
 - When multiple tabs are open to the same room, race conditions, audio echo, and duplicate socket overhead can occur.
 - Using the browser's native `BroadcastChannel` API, StudyFlow ensures only one tab actively maintains the WebSocket connection and plays audio alerts.
@@ -276,24 +184,7 @@ interface RunningTimerMemory {
 
 ### 5.3 Automated Phase State Machine
 
-```mermaid
-stateDiagram-v2
-    [*] --> IDLE
-    IDLE --> RUNNING : startTimer()
-    RUNNING --> PAUSED : pauseTimer()
-    PAUSED --> RUNNING : resumeTimer()
-    PAUSED --> IDLE : resetTimer()
-    
-    state RUNNING {
-        FOCUS --> SHORT_BREAK : Cycle < 4 (Award PomodoroRecord)
-        SHORT_BREAK --> FOCUS : Start Next Cycle (cycle++)
-        FOCUS --> LONG_BREAK : Cycle == 4 (Award PomodoroRecord)
-        LONG_BREAK --> FOCUS : Reset Cycles to 1
-    }
-    
-    RUNNING --> COMPLETED : All intervals finished
-    COMPLETED --> IDLE : Reset
-```
+![StudyFlow Automated Phase State Machine](./timer-state-machine.png)
 
 - When $R(t)$ reaches 0, the server executes `handlePhaseCompletion(roomId)`.
 - If the completed phase was `FOCUS`:

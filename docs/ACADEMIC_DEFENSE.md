@@ -87,53 +87,7 @@ Because $t_{started}$ and $R_{saved}$ are persisted in the PostgreSQL `TimerStat
 
 ## 3. System Architecture & Engineering Innovations
 
-```mermaid
-flowchart TD
-    subgraph Frontend["Frontend Client (Next.js 16 + React 19)"]
-        UI["UI Layer (Tailwind CSS, GSAP Choreography)"]
-        TabGuard["SingleTabGuard (BroadcastChannel IPC)"]
-        WebAudio["Harmonic Chime Synthesizer (Web Audio API)"]
-        ZustandStores["Zustand Stores (authStore, roomStore, timerStore)"]
-        SocketHook["Socket Hook & Optimistic Reconciler"]
-    end
-
-    subgraph Transport["Transport Layer"]
-        RestTransport["HTTP/1.1 & HTTP/2 REST (Secure Cookies)"]
-        WsTransport["Socket.IO WebSockets (Full Duplex)"]
-    end
-
-    subgraph Backend["Backend Server (Node.js & Express)"]
-        RestGateway["REST Endpoints (/api/auth, /rooms, /tasks, /analytics)"]
-        SocketGateway["Socket.IO Gateway (Handshake Auth, Room Namespaces)"]
-        TickerEngine["Authoritative Global 1s Ticker Engine"]
-        MemoryState["RunningTimerMemory Map (<0.1ms Lookup)"]
-        RingBuffer["Ephemeral Activity Ring Buffer (Max 100/room)"]
-        AuthRBAC["RBAC & JWT Cookie Validator"]
-        PrismaORM["Prisma ORM (Connection Pooling)"]
-    end
-
-    subgraph Database["Relational Persistence"]
-        Postgres[("PostgreSQL 16 Database")]
-    end
-
-    UI --> ZustandStores
-    ZustandStores --> TabGuard
-    ZustandStores --> WebAudio
-    ZustandStores --> SocketHook
-    SocketHook -->|WebSocket Events| WsTransport
-    ZustandStores -->|HTTP + Cookies| RestTransport
-
-    RestTransport --> RestGateway
-    WsTransport --> SocketGateway
-    RestGateway --> AuthRBAC
-    SocketGateway --> AuthRBAC
-    SocketGateway <--> TickerEngine
-    TickerEngine <--> MemoryState
-    SocketGateway <--> RingBuffer
-    AuthRBAC --> PrismaORM
-    TickerEngine --> PrismaORM
-    PrismaORM --> Postgres
-```
+![StudyFlow System Architecture & Engineering Innovations](./defense-architecture-diagram.png)
 
 ### 3.1 Architectural Innovations Highlighted for Defense
 

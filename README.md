@@ -32,12 +32,7 @@ The core philosophy of StudyFlow is simple:
 
 StudyFlow transforms scattered study habits into a synchronized, structured rhythm through four interconnected operational pillars:
 
-```mermaid
-flowchart LR
-    A["1. Create or Join Room<br/>(Custom Pomodoro & 8-char Code)"] --> B["2. Authoritative Sprint<br/>(Zero Clock Drift Timer)"]
-    B --> C["3. Collaborative Kanban<br/>(Real-Time Task Synchronization)"]
-    C --> D["4. Verified Analytics<br/>(Database Streaks & Metrics)"]
-```
+![StudyFlow Core Workflow Pipeline](docs/how-it-works-diagram.png)
 
 ### 1. Instant Room Creation & Role Management
 - A student or study group host creates a dedicated workspace (public or private) with custom interval settings (e.g., 25-min Focus, 5-min Short Break, 15-min Long Break, 4-cycle cadence).
@@ -141,7 +136,7 @@ While timer tools, task boards, and virtual study spaces exist, StudyFlow is uni
 Comprehensive technical specifications, schema references, and academic defense documentation are available in the `docs/` directory:
 
 - 🏗️ **[Technical Architecture Documentation](docs/TECHNICAL_ARCHITECTURE.md):** In-depth technical breakdown of the full-stack architecture, Socket.IO gateway, drift-correction algorithms, memory management, and security protocols.
-- 🗄️ **[Database Schema & ER Diagram](docs/SCHEMA_DIAGRAM.md):** Complete PostgreSQL relational schema, Mermaid entity-relationship diagram, indexing strategies, and data dictionary.
+- 🗄️ **[Database Schema & ER Diagram](docs/SCHEMA_DIAGRAM.md):** Complete PostgreSQL relational schema, visual entity-relationship diagram, indexing strategies, and data dictionary.
 - 🎓 **[Academic Defense Documentation](docs/ACADEMIC_DEFENSE.md):** Formal project presentation manual, course defense demonstration scripts, theoretical formulations, and examiner viva Q&A.
 
 ---
