@@ -14,6 +14,7 @@ import {
 import Link from 'next/link';
 import { LandingFooter } from '../../components/landing/LandingFooter';
 import { Navbar } from '../../components/layout/Navbar';
+import { TeamAvatar } from '../../components/credits/TeamAvatar';
 
 export const metadata = {
   title: 'Credits & Academic Attribution — StudyFlow',
@@ -29,6 +30,8 @@ export default function CreditsPage() {
       details:
         'next.js 16 App Router architecture, Express.js REST API, authoritative Socket.IO synchronization engine, Prisma ORM schema design, Web Design & Developing, GSAP animations, and deployment pipeline.',
       initials: 'AF',
+      githubUsername: 'search4asraful',
+      githubUrl: 'https://github.com/search4asraful',
     },
     {
       name: 'Md Shakil Mia',
@@ -36,6 +39,8 @@ export default function CreditsPage() {
       details:
         'Finding and fixing bugs, write issues, and providing feedback on the project. Contributed to the development of the project by implementing features and improving the overall user experience.',
       initials: 'SM',
+      githubUsername: 'shakilsquad',
+      githubUrl: 'https://github.com/shakilsquad',
     },
   ];
 
@@ -160,11 +165,28 @@ export default function CreditsPage() {
               >
                 <div>
                   <div className="flex items-center gap-4 mb-4">
-                    <div className="w-12 h-12 rounded-2xl bg-linear-to-tr from-accent to-sky-400 text-white font-mono font-bold text-base flex items-center justify-center shadow-md">
-                      {member.initials}
-                    </div>
+                    <a
+                      href={member.githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 hover:opacity-90 transition-opacity"
+                      aria-label={`${member.name} on GitHub`}
+                    >
+                      <TeamAvatar
+                        username={member.githubUsername}
+                        name={member.name}
+                        initials={member.initials}
+                      />
+                    </a>
                     <div>
-                      <h3 className="text-base font-bold text-foreground">{member.name}</h3>
+                      <a
+                        href={member.githubUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-base font-bold text-foreground hover:text-accent transition-colors"
+                      >
+                        {member.name}
+                      </a>
                       <p className="text-xs text-accent font-semibold">{member.role}</p>
                     </div>
                   </div>
