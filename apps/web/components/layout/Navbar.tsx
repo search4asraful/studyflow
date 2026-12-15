@@ -69,7 +69,7 @@ export const Navbar: React.FC<NavbarProps> = ({ variant = 'auto' }) => {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-surface/85 backdrop-blur-xl transition-all duration-200">
+      <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-surface/85 backdrop-blur-xl transition-[background-color,border-color] duration-200">
         <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 sm:gap-6">
           {/* LEFT: Brand */}
           <div className="flex items-center shrink-0">
@@ -81,9 +81,9 @@ export const Navbar: React.FC<NavbarProps> = ({ variant = 'auto' }) => {
               <img
                 src="/studyflow.png"
                 alt="StudyFlow Logo"
-                className="w-10 h-10 rounded-xl object-contain group-hover:scale-105 transition-transform duration-200"
+                className="w-9 h-9 rounded-xl object-contain"
               />
-              <span className="font-extrabold text-base tracking-tight text-foreground">
+              <span className="font-bold text-base tracking-[-0.02em] text-foreground">
                 StudyFlow
               </span>
             </Link>
@@ -91,25 +91,25 @@ export const Navbar: React.FC<NavbarProps> = ({ variant = 'auto' }) => {
 
           {/* RIGHT: Quick Search (Ctrl/Command + K), Theme Toggle, Dashboard/Website View, User Profile / Auth */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Quick Search Button: Border divided between icon and text, no white text background */}
+            {/* Quick Search Button */}
             <button
               onClick={() => setIsCommandOpen(true)}
-              className="h-9 px-2.5 sm:px-3 hidden sm:inline-flex items-center rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 transition-all cursor-pointer shadow-2xs group"
+              className="h-9 px-2.5 sm:px-3 hidden sm:inline-flex items-center rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 transition-[background-color,border-color,color] duration-150 cursor-pointer group"
               title={`Quick Search (${isMac ? '⌘ + K' : 'Ctrl + K'})`}
               type="button"
             >
               {/* Search Icon */}
               <div className="flex items-center justify-center sm:pr-2">
-                <Search className="w-3.5 h-3.5 text-accent group-hover:scale-110 transition-transform duration-150" />
+                <Search className="w-3.5 h-3.5 text-accent" />
               </div>
 
               {/* Vertical Border Divider */}
               <div className="h-4 w-px bg-border group-hover:bg-accent/40 transition-colors block" />
 
-              {/* Text with no background */}
-              <div className="pl-2 flex items-center font-mono text-[11px] font-medium text-foreground-secondary group-hover:text-foreground transition-colors tracking-tight select-none ">
+              {/* Shortcut text */}
+              <div className="pl-2 flex items-center font-mono text-xs font-medium text-foreground-secondary group-hover:text-foreground transition-colors select-none">
                 <span>{isMac ? '⌘' : 'Ctrl'}</span>
-                <span className="text-foreground-muted/70 mx-1 font-normal">+</span>
+                <span className="text-foreground-muted mx-1 font-normal">+</span>
                 <span>K</span>
               </div>
             </button>
@@ -122,7 +122,7 @@ export const Navbar: React.FC<NavbarProps> = ({ variant = 'auto' }) => {
               // When in Admin Panel: Button to switch to Website
               <Link
                 href="/"
-                className="h-9 px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium text-foreground-secondary hover:text-foreground bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 transition-all shadow-2xs"
+                className="h-9 px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium text-foreground-secondary hover:text-foreground bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 transition-[background-color,border-color,color] duration-150"
                 title="View Website"
               >
                 <Globe className="w-3.5 h-3.5 text-accent" />
@@ -133,7 +133,7 @@ export const Navbar: React.FC<NavbarProps> = ({ variant = 'auto' }) => {
               // When on Frontend & Logged in: Button to go to Dashboard (Explicit h-9)
               <Link
                 href="/dashboard"
-                className="h-9 px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold text-white bg-accent hover:bg-accent-hover border border-white/10 shadow-sm shadow-accent/25 transition-all active:scale-[0.98]"
+                className="h-9 px-3 sm:px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold text-accent-contrast bg-accent hover:bg-accent-hover shadow-sm shadow-accent/20 transition-[background-color,box-shadow,transform] duration-150 active:scale-[0.98]"
                 title="Go to Dashboard"
               >
                 <LayoutDashboard className="w-3.5 h-3.5" />
@@ -150,7 +150,7 @@ export const Navbar: React.FC<NavbarProps> = ({ variant = 'auto' }) => {
                 {/* User Profile Pill (Explicit h-9) */}
                 <Link
                   href="/settings"
-                  className="h-9 px-2 sm:px-2.5 inline-flex items-center gap-2 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 transition-all select-none"
+                  className="h-9 px-2 sm:px-2.5 inline-flex items-center gap-2 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 transition-[background-color,border-color] duration-150 select-none"
                   title="Account Settings"
                 >
                   <div className="relative">
@@ -158,10 +158,10 @@ export const Navbar: React.FC<NavbarProps> = ({ variant = 'auto' }) => {
                       <img
                         src={user.avatarUrl}
                         alt={user.name || 'User'}
-                        className="w-5 h-5 rounded-lg object-cover border border-accent/40 ring-1 ring-accent/20 shrink-0"
+                        className="w-5 h-5 rounded-lg object-cover border border-accent/40 shrink-0"
                       />
                     ) : (
-                      <div className="w-5 h-5 rounded-lg bg-accent/20 border border-accent/30 text-accent flex items-center justify-center font-bold text-[11px] shrink-0">
+                      <div className="w-5 h-5 rounded-lg bg-accent-muted border border-accent/30 text-accent flex items-center justify-center font-bold text-xs shrink-0">
                         {(user?.name || 'U').charAt(0).toUpperCase()}
                       </div>
                     )}
@@ -178,13 +178,13 @@ export const Navbar: React.FC<NavbarProps> = ({ variant = 'auto' }) => {
                   type="button"
                   onClick={() => logout()}
                   className={cn(
-                    'h-9 px-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium text-rose-500 hover:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 hover:border-rose-500/30 transition-all cursor-pointer active:scale-95 shadow-2xs group',
+                    'h-9 px-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl text-xs font-medium text-rose-500 hover:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 hover:border-rose-500/30 transition-[background-color,border-color,color,transform] duration-150 cursor-pointer active:scale-95 group',
                     isAdminPanel ? 'md:hidden' : ''
                   )}
                   title="Sign Out"
                 >
-                  <LogOut className="w-3.5 h-3.5 shrink-0 transition-transform group-hover:-translate-x-0.5" />
-                  <span className="hidden xs:inline md:hidden text-[11px]">Sign Out</span>
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden xs:inline md:hidden text-xs">Sign Out</span>
                 </button>
               </div>
             ) : (
@@ -198,7 +198,7 @@ export const Navbar: React.FC<NavbarProps> = ({ variant = 'auto' }) => {
                 </Link>
                 <Link
                   href="/register"
-                  className="h-9 px-3 sm:px-3.5 inline-flex items-center justify-center rounded-xl text-xs font-semibold text-white bg-accent hover:bg-accent-hover shadow-sm shadow-accent/25 transition-all"
+                  className="h-9 px-3 sm:px-3.5 inline-flex items-center justify-center rounded-xl text-xs font-semibold text-accent-contrast bg-accent hover:bg-accent-hover shadow-sm shadow-accent/20 transition-[background-color,box-shadow] duration-150"
                 >
                   Register
                 </Link>

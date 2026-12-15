@@ -1,10 +1,9 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, UserCheck } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -26,7 +25,6 @@ type LoginFormData = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const router = useRouter();
   const setUser = useAuthStore((s) => s.setUser);
-  const [quickLoading, setQuickLoading] = useState<string | null>(null);
 
   const {
     register,
@@ -49,24 +47,6 @@ export default function LoginPage() {
       router.push('/dashboard');
     } catch (err: any) {
       toast.error(err.message || 'Login failed');
-    }
-  };
-
-  const handleQuickLogin = async (email: string, name: string) => {
-    setQuickLoading(email);
-    try {
-      const res = await apiRequest<{ user: any }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email, password: 'password123' }),
-      });
-      setUser(res.user);
-      triggerConfetti({ particleCount: 50 });
-      toast.success(`Logged in as ${name}`);
-      router.push('/dashboard');
-    } catch (err: any) {
-      toast.error(err.message || 'Quick login failed');
-    } finally {
-      setQuickLoading(null);
     }
   };
 
@@ -103,36 +83,6 @@ export default function LoginPage() {
             <p className="text-xs text-foreground-secondary mt-1">
               Access your collaborative study rooms, Pomodoro timers, and shared tasks.
             </p>
-          </div>
-
-          {/* One-Click Demo Logins */}
-          <div className="mb-6 card-subtle p-4 space-y-2.5 border-accent/20">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold text-accent uppercase tracking-wider">
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Instant Demo Access</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                isLoading={quickLoading === 'asraful@studyflow.dev'}
-                onClick={() => handleQuickLogin('asraful@studyflow.dev', 'Demo Host (Asraful)')}
-                className="text-xs py-2 justify-center text-center font-medium"
-              >
-                Demo Host
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                isLoading={quickLoading === 'shakil@studyflow.dev'}
-                onClick={() => handleQuickLogin('shakil@studyflow.dev', 'Demo Member (Shakil)')}
-                className="text-xs py-2 justify-center text-center font-medium"
-              >
-                Demo Member
-              </Button>
-            </div>
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">

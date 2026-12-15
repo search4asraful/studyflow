@@ -58,12 +58,11 @@ export const RoomActivityFeed: React.FC<RoomActivityFeedProps> = ({
       <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-surface-elevated/40 shrink-0">
         <div className="flex items-center gap-2">
           <MessageSquare className="w-4 h-4 text-accent" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-            Room Chat &amp; Activity
+          <h3 className="text-sm font-semibold text-foreground">
+            Room chat &amp; activity
           </h3>
         </div>
-        <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        <span className="text-xs font-medium text-foreground-secondary bg-surface-elevated border border-border px-2 py-0.5 rounded-full">
           Live
         </span>
       </div>
@@ -71,14 +70,14 @@ export const RoomActivityFeed: React.FC<RoomActivityFeedProps> = ({
       {/* Messages Scroll Area (Chronological: Older at top, Newest at bottom) */}
       <div
         ref={containerRef}
-        className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0 text-xs"
+        className="flex-1 overflow-y-auto p-4 space-y-3 min-h-0 select-text"
       >
         {activities.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-foreground-muted text-center py-8">
             <MessageSquare className="w-8 h-8 mb-2 opacity-30 text-accent" />
-            <p className="text-xs font-semibold text-foreground-secondary">No messages yet</p>
-            <p className="text-[11px] text-foreground-muted mt-0.5">
-              Say hello or react with an emoji below!
+            <p className="text-sm font-medium text-foreground-secondary">No messages yet</p>
+            <p className="text-xs text-foreground-muted mt-0.5">
+              Say hello or react with an emoji below.
             </p>
           </div>
         ) : (
@@ -90,10 +89,9 @@ export const RoomActivityFeed: React.FC<RoomActivityFeedProps> = ({
               // System activity announcement (Timer changes, joins, task actions)
               return (
                 <div key={act.id} className="flex justify-center my-1.5">
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-subtle border border-border-subtle text-[10px] text-foreground-muted font-mono">
-                    <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-subtle border border-border-subtle text-xs text-foreground-muted">
                     <span>{act.details || act.action.replace(/_/g, ' ').toLowerCase()}</span>
-                    <span className="text-foreground-muted/60">
+                    <span className="tabular-nums text-foreground-muted/80">
                       {format(new Date(act.createdAt), 'HH:mm')}
                     </span>
                   </div>
@@ -108,20 +106,19 @@ export const RoomActivityFeed: React.FC<RoomActivityFeedProps> = ({
                 className={cn('flex flex-col', isMe ? 'items-end' : 'items-start')}
               >
                 {/* Sender Name & Time */}
-                <div className="flex items-center gap-1.5 mb-1 px-1 text-[10px] text-foreground-muted font-mono">
-                  <span className={cn('font-semibold', isMe ? 'text-accent' : 'text-foreground')}>
+                <div className="flex items-center gap-2 mb-1 px-1 text-xs text-foreground-muted">
+                  <span className={cn('font-medium', isMe ? 'text-accent' : 'text-foreground-secondary')}>
                     {isMe ? 'You' : act.userName}
                   </span>
-                  <span>•</span>
-                  <span>{format(new Date(act.createdAt), 'HH:mm')}</span>
+                  <span className="tabular-nums">{format(new Date(act.createdAt), 'HH:mm')}</span>
                 </div>
 
                 {/* Message Bubble */}
                 <div
                   className={cn(
-                    'max-w-[85%] px-3.5 py-2 rounded-2xl text-xs leading-relaxed break-words shadow-2xs',
+                    'max-w-[85%] px-3.5 py-2 rounded-2xl text-sm leading-relaxed wrap-break-word',
                     isMe
-                      ? 'bg-accent/20 text-foreground border border-accent/35 rounded-tr-xs shadow-2xs backdrop-blur-xs'
+                      ? 'bg-accent-muted text-foreground border border-accent/35 rounded-tr-xs'
                       : 'bg-surface-elevated text-foreground border border-border rounded-tl-xs'
                   )}
                 >
@@ -142,8 +139,9 @@ export const RoomActivityFeed: React.FC<RoomActivityFeedProps> = ({
             key={emoji}
             type="button"
             onClick={() => handleQuickEmoji(emoji)}
-            className="p-1 hover:bg-surface-elevated rounded-lg text-sm transition-transform hover:scale-125 cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center hover:bg-surface-elevated rounded-lg text-sm transition-transform hover:scale-110 active:scale-95 cursor-pointer"
             title={`Send ${emoji}`}
+            aria-label={`Send ${emoji}`}
           >
             {emoji}
           </button>
@@ -157,14 +155,14 @@ export const RoomActivityFeed: React.FC<RoomActivityFeedProps> = ({
           placeholder="Type a message to the room..."
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          className="input-base flex-1 py-2 text-xs"
+          className="input-base flex-1 py-2 text-sm"
         />
         <button
           type="submit"
-          className="btn-primary px-3.5 py-2 rounded-xl text-white shadow-xs"
+          className="btn-primary h-10 w-10 rounded-xl shrink-0"
           aria-label="Send message"
         >
-          <Send className="w-3.5 h-3.5" />
+          <Send className="w-4 h-4" />
         </button>
       </form>
     </div>

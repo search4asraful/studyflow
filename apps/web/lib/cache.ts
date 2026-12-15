@@ -55,12 +55,11 @@ function removeSessionStorageMatching(pattern?: string): void {
       return;
     }
 
-    const reg = new RegExp(pattern);
     const keys = Object.keys(window.sessionStorage);
     for (const k of keys) {
       if (k.startsWith('sf_cache_')) {
         const rawKey = k.replace('sf_cache_', '');
-        if (reg.test(rawKey)) {
+        if (rawKey.includes(pattern)) {
           window.sessionStorage.removeItem(k);
         }
       }
@@ -186,9 +185,8 @@ export function invalidateApiCache(pattern?: string, shouldBroadcast: boolean = 
     memoryCache.clear();
     removeSessionStorageMatching();
   } else {
-    const reg = new RegExp(pattern);
     for (const key of Array.from(memoryCache.keys())) {
-      if (reg.test(key)) {
+      if (key.includes(pattern)) {
         memoryCache.delete(key);
       }
     }

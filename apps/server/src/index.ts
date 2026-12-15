@@ -3,39 +3,40 @@ import express, { Request, Response } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { env } from './config/env';
+import { corsOriginValidator, isAllowedOrigin } from './config/cors';
 import { prisma } from './config/prisma';
 import { apiRouter } from './routes';
 import { errorHandler } from './middleware/errorHandler';
 import { nativeCompression } from './middleware/compression';
 import { setupSocketServer } from './sockets/socketServer';
 import { TimerService } from './services/timerService';
+import { ForbiddenError } from './utils/errors';
 
 const app = express();
 const server = http.createServer(app);
 
-// Enable trust proxy for Render / reverse proxies (needed for secure cookies)
+// Hide framework fingerprint header
+app.disable('x-powered-by');
+
+// Enable trust proxy for Render / reverse proxies (needed for secure cookies & rate-limit IP)
 app.set('trust proxy', 1);
 
-// Cross-Origin Resource Sharing
-const allowedOrigins = [
-  env.FRONTEND_URL.replace(/\/$/, ''),
-  'http://localhost:3000',
-  'http://127.0.0.1:3000',
-];
+// Standard HTTP security headers
+app.use((_req: Request, res: Response, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-XSS-Protection', '0');
+  if (env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
 
+// Strict Cross-Origin Resource Sharing
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      const cleanOrigin = origin.replace(/\/$/, '');
-      if (
-        allowedOrigins.includes(cleanOrigin) ||
-        cleanOrigin.endsWith('.vercel.app')
-      ) {
-        return callback(null, true);
-      }
-      return callback(null, true);
-    },
+    origin: corsOriginValidator,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -45,10 +46,43 @@ app.use(
 // High performance response compression for low-RAM / single-core hosts
 app.use(nativeCompression);
 
-// Standard Middlewares
+// Standard Middlewares with explicit body size limits
 app.use(cookieParser(env.COOKIE_SECRET));
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: '200kb' }));
+app.use(express.urlencoded({ extended: true, limit: '200kb' }));
+
+// Defense-in-depth CSRF protection for cookie-authenticated state-changing API requests
+app.use((req: Request, _res: Response, next) => {
+  const isStateChanging =
+    req.method === 'POST' ||
+    req.method === 'PUT' ||
+    req.method === 'PATCH' ||
+    req.method === 'DELETE';
+
+  if (isStateChanging && req.path.startsWith('/api') && req.cookies?.access_token) {
+    const secFetchSite = req.headers['sec-fetch-site'];
+    const origin = req.headers.origin;
+    const referer = req.headers.referer;
+
+    if (origin) {
+      if (!isAllowedOrigin(origin)) {
+        return next(new ForbiddenError('Cross-site request blocked by CSRF policy'));
+      }
+    } else if (referer) {
+      try {
+        const refererOrigin = new URL(referer).origin;
+        if (!isAllowedOrigin(refererOrigin)) {
+          return next(new ForbiddenError('Cross-site request blocked by CSRF policy'));
+        }
+      } catch {
+        return next(new ForbiddenError('Invalid Referer header'));
+      }
+    } else if (secFetchSite === 'cross-site') {
+      return next(new ForbiddenError('Cross-site request blocked by CSRF policy'));
+    }
+  }
+  next();
+});
 
 // Lightweight cache headers for low-RAM backends (enables conditional 304 Not Modified)
 app.use((req, res, next) => {

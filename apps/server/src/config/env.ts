@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -5,6 +6,35 @@ import path from 'path';
 dotenv.config();
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
+
+const nodeEnv = process.env.NODE_ENV || 'development';
+const isProd = nodeEnv === 'production';
+
+const INSECURE_DEFAULT_SECRETS = new Set([
+  'studyflow_default_secret_key_change_me',
+  'studyflow_cookie_secret',
+  'change_me',
+  'secret',
+]);
+
+function resolveSecret(name: string, rawValue: string | undefined): string {
+  const trimmed = rawValue?.trim();
+  if (trimmed && !INSECURE_DEFAULT_SECRETS.has(trimmed)) {
+    if (isProd && trimmed.length < 32) {
+      throw new Error(
+        `[Security] ${name} must be at least 32 characters long in production environment.`
+      );
+    }
+    return trimmed;
+  }
+  if (isProd) {
+    throw new Error(
+      `[Security] Missing or insecure ${name} in production environment. Set a strong random secret before starting.`
+    );
+  }
+  // In non-production, generate an ephemeral per-process CSPRNG secret when unset
+  return crypto.randomBytes(32).toString('hex');
+}
 
 let databaseUrl = process.env.DATABASE_URL || '';
 
@@ -21,10 +51,11 @@ if (
 
 export const env = {
   PORT: parseInt(process.env.PORT || '4000', 10),
-  NODE_ENV: process.env.NODE_ENV || 'development',
+  NODE_ENV: nodeEnv,
   DATABASE_URL: databaseUrl,
-  JWT_SECRET: process.env.JWT_SECRET || 'studyflow_default_secret_key_change_me',
+  JWT_SECRET: resolveSecret('JWT_SECRET', process.env.JWT_SECRET),
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
-  COOKIE_SECRET: process.env.COOKIE_SECRET || 'studyflow_cookie_secret',
+  COOKIE_SECRET: resolveSecret('COOKIE_SECRET', process.env.COOKIE_SECRET),
   FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:3000',
+  ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS || '',
 };

@@ -59,7 +59,7 @@ export const MobileNav: React.FC = () => {
               onTouchStart={() => handlePrefetch(link.href)}
               onMouseEnter={() => handlePrefetch(link.href)}
               className={cn(
-                'flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-[10px] font-medium transition-all',
+                'flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-xs font-medium transition-colors duration-150',
                 isActive
                   ? 'text-accent font-semibold'
                   : 'text-foreground-muted hover:text-foreground'
@@ -67,8 +67,8 @@ export const MobileNav: React.FC = () => {
             >
               <div
                 className={cn(
-                  'p-1.5 rounded-lg transition-all',
-                  isActive ? 'bg-accent/20 border border-accent/40 shadow-xs' : 'bg-transparent'
+                  'p-1.5 rounded-lg transition-[background-color,border-color] duration-150',
+                  isActive ? 'bg-accent-muted border border-accent/35' : 'bg-transparent border border-transparent'
                 )}
               >
                 <Icon className={cn('w-4 h-4', isActive ? 'text-accent' : 'text-foreground-muted')} />

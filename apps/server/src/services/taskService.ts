@@ -54,6 +54,18 @@ export class TaskService {
       throw new ForbiddenError('You must be a member of this room to create tasks');
     }
 
+    // Ensure assignee (if specified) belongs to the same room
+    if (input.assigneeId) {
+      const assigneeMember = await prisma.roomMember.findUnique({
+        where: {
+          roomId_userId: { roomId: input.roomId, userId: input.assigneeId },
+        },
+      });
+      if (!assigneeMember) {
+        throw new ForbiddenError('Assignee must be a member of this room');
+      }
+    }
+
     const task = await prisma.task.create({
       data: {
         roomId: input.roomId,
@@ -131,14 +143,37 @@ export class TaskService {
     const canManage =
       existing.createdById === userId ||
       existing.assigneeId === userId ||
-      (input.assigneeId === userId && existing.assigneeId === null) ||
       userMember.role === RoomRole.OWNER ||
       userMember.role === RoomRole.MODERATOR;
+
+    // Non-privileged members may only self-claim an unassigned task without altering other fields
+    const isSelfClaimOnly =
+      !canManage &&
+      existing.assigneeId === null &&
+      input.assigneeId === userId &&
+      input.title === undefined &&
+      input.description === undefined &&
+      input.status === undefined &&
+      input.priority === undefined &&
+      input.dueDate === undefined &&
+      input.position === undefined;
+
+    if (isSelfClaimOnly) {
+      return this.claimTask(taskId, userId);
+    }
 
     if (!canManage) {
       throw new ForbiddenError(
         'Only the task creator, assignee, room host, or moderator can edit or move this task'
       );
+    }
+
+    // Ensure new assignee (if specified) belongs to the same room
+    if (input.assigneeId) {
+      const isAssigneeMember = existing.room.members.some((m) => m.userId === input.assigneeId);
+      if (!isAssigneeMember) {
+        throw new ForbiddenError('Assignee must be a member of this room');
+      }
     }
 
     const oldStatus = existing.status;

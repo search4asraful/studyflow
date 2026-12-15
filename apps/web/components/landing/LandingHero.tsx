@@ -100,16 +100,18 @@ export const LandingHero: React.FC = () => {
 
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
+      if (badge) {
+        tl.fromTo(
+          badge,
+          { y: -16, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.45 }
+        );
+      }
+
       tl.fromTo(
-        badge,
-        { y: -24, opacity: 0, scale: 0.94 },
-        { y: 0, opacity: 1, scale: 1, duration: 0.6 }
-      )
-        .fromTo(
           titleLines,
-          { y: 45, opacity: 0, rotateX: 12 },
-          { y: 0, opacity: 1, rotateX: 0, duration: 0.8, stagger: 0.12 },
-          '-=0.3'
+          { y: 36, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.7, stagger: 0.1 }
         )
         .fromTo(
           subtext,
@@ -142,45 +144,29 @@ export const LandingHero: React.FC = () => {
   return (
     <section
       ref={containerRef}
-      className="relative pt-12 pb-20 md:pt-20 md:pb-32 overflow-hidden selection:bg-accent selection:text-white"
+      className="relative pt-10 pb-16 md:pt-16 md:pb-24 overflow-x-clip selection:bg-accent selection:text-accent-contrast"
     >
-      {/* Dynamic Ambient Background Glow Mesh */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] sm:w-[850px] h-[500px] bg-linear-to-tr from-accent/20 via-blue-500/10 to-sky-400/5 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute top-1/3 left-1/4 -translate-x-1/2 w-80 h-80 bg-accent/10 rounded-full blur-[100px] pointer-events-none" />
+      {/* Subtle Ambient Accent Glow */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] sm:w-[820px] h-[420px] bg-accent/12 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center relative z-10">
-        {/* Product Status Pill */}
-        <div className="hero-badge badge-base bg-surface-elevated/90 border border-border/80 px-3.5 py-1.5 mb-6 shadow-sm inline-flex items-center gap-2 backdrop-blur-md">
-          <span className="w-2 h-2 rounded-full bg-accent animate-ping" />
-          <span className="text-[11px] font-mono uppercase tracking-wider text-foreground-secondary font-medium">
-            Next-Gen Synchronized Digital Study Environment
-          </span>
-          <span className="hidden sm:inline-block text-border">|</span>
-          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-accent">
-            <Radio className="w-3 h-3" /> Zero Clock Drift
-          </span>
-        </div>
-
-        {/* Hero Title */}
-        <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-foreground max-w-4xl mx-auto leading-[1.08]">
+        {/* Hero Title — single weight, single colour, tight display tracking */}
+        <h1 className="text-[clamp(2.5rem,5.2vw+0.75rem,4.5rem)] font-bold tracking-[-0.03em] text-foreground max-w-4xl mx-auto leading-[1.06]">
           <span className="hero-title-line block">Make every study</span>
-          <span className="hero-title-line block bg-clip-text text-transparent bg-linear-to-r from-accent via-blue-500 to-sky-400">
-            session count.
-          </span>
+          <span className="hero-title-line block">session count.</span>
         </h1>
 
-        {/* Hero Subtext */}
-        <p className="hero-subtext text-base sm:text-lg text-foreground-secondary max-w-2xl mx-auto mt-6 leading-relaxed font-normal">
-          Focus together with zero clock drift. Experience authoritative synchronized Pomodoro timers,
-          real-time collaborative Kanban boards, and ephemeral live meeting activity without database clutter.
+        {/* Hero Subtext — restrained measure (<= 60ch) */}
+        <p className="hero-subtext text-base sm:text-lg text-foreground-secondary max-w-xl mx-auto mt-5 leading-relaxed font-normal">
+          Synchronized Pomodoro timers, shared task boards, and live room chat built to keep study groups in step without clock drift.
         </p>
 
         {/* CTAs */}
-        <div className="hero-cta flex flex-col sm:flex-row items-center justify-center gap-3.5 mt-9">
+        <div className="hero-cta flex flex-col sm:flex-row items-center justify-center gap-3 mt-7">
           <Link href={isUserLoggedIn ? '/dashboard' : '/register'}>
             <Button
               size="lg"
-              className="gap-2 px-8 py-3.5 text-sm sm:text-base font-semibold shadow-xl shadow-accent/25 hover:shadow-accent/40 hover:scale-[1.02] active:scale-[0.98] transition-all"
+              className="gap-2 px-7 py-3 text-sm sm:text-base font-semibold shadow-lg shadow-accent/20 hover:shadow-accent/35 active:scale-[0.98]"
             >
               {isUserLoggedIn ? 'Enter Dashboard Workspace' : 'Start Studying Free'}
               <ArrowRight className="w-4 h-4" />
@@ -190,76 +176,72 @@ export const LandingHero: React.FC = () => {
             <Button
               variant="outline"
               size="lg"
-              className="px-6 py-3.5 text-sm sm:text-base text-foreground-secondary hover:text-foreground hover:bg-surface-elevated transition-all"
+              className="px-6 py-3 text-sm sm:text-base text-foreground-secondary hover:text-foreground hover:bg-surface-elevated"
             >
-              Explore Architecture &amp; Features
+              Explore Features
             </Button>
           </a>
         </div>
 
-        {/* Feature Micro-Badges */}
-        <div className="hero-feature-pills flex flex-wrap items-center justify-center gap-4 sm:gap-6 mt-7 text-xs text-foreground-muted font-mono">
+        {/* Calm capability list — no dots, no mono clutter */}
+        <div className="hero-feature-pills flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mt-6 text-xs text-foreground-muted">
           <span className="flex items-center gap-1.5">
             <Zap className="w-3.5 h-3.5 text-accent" />
-            Authoritative Server Ticker
+            Authoritative server ticker
           </span>
-          <span className="hidden sm:inline-block text-border">•</span>
           <span className="flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5 text-emerald-400" />
-            Ephemeral Socket Stream
+            <Activity className="w-3.5 h-3.5 text-accent" />
+            Ephemeral socket stream
           </span>
-          <span className="hidden sm:inline-block text-border">•</span>
           <span className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-sky-400" />
-            Zero DB Activity Storage
+            <ShieldCheck className="w-3.5 h-3.5 text-accent" />
+            Zero DB activity storage
           </span>
         </div>
 
         {/* Interactive Product Showcase Card (Live Simulator) */}
-        <div className="hero-preview-card mt-12 max-w-4xl mx-auto card-glass p-5 sm:p-7 shadow-2xl relative border-accent/25 overflow-hidden rounded-3xl bg-surface/90 backdrop-blur-2xl">
-          {/* Top Bar of the Mock Study Room */}
+        <div className="hero-preview-card mt-10 max-w-4xl mx-auto card-glass p-5 sm:p-6 shadow-2xl relative border-border rounded-3xl bg-surface/95 backdrop-blur-2xl">
+          {/* Clean Top Bar (no fake OS window dots) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border/70 mb-5 gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1.5">
-                <div className="w-2.5 h-2.5 rounded-full bg-red-500/80" />
-                <div className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
-                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
-              </div>
-              <span className="text-xs font-mono text-foreground-muted flex items-center gap-2">
-                studyflow.app / room / <span className="text-accent font-semibold">SD3ASTRO</span>
+            <div className="flex items-center gap-2.5 text-xs text-foreground-muted">
+              <Radio className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span>Active room</span>
+              <span className="font-mono text-accent font-semibold bg-accent-muted px-2 py-0.5 rounded-md">
+                SD3ASTRO
               </span>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 text-xs text-accent bg-accent/15 border border-accent/30 px-2.5 py-1 rounded-full font-mono font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span>3 Peers Live</span>
+              <div className="inline-flex items-center gap-1.5 text-xs text-foreground-secondary bg-surface-elevated border border-border px-2.5 py-1 rounded-full font-medium tabular-nums">
+                3 peers connected
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center text-left">
             {/* Interactive Pomodoro Mini Display */}
-            <div className="md:col-span-5 flex flex-col items-center justify-center p-5 card-subtle rounded-2xl relative overflow-hidden border-border/80 bg-surface-subtle/60">
+            <div className="md:col-span-5 flex flex-col items-center justify-center p-5 card-subtle rounded-2xl relative border-border/80 bg-surface-subtle/60">
               <div className="flex items-center gap-1.5 mb-2">
                 <button
+                  type="button"
                   onClick={() => handleSimPhaseChange('FOCUS')}
                   className={cn(
-                    'text-[10px] font-mono uppercase px-2.5 py-1 rounded-lg border transition-all cursor-pointer',
+                    'text-xs font-medium px-3 py-1 rounded-lg border transition-[background-color,border-color,color] duration-150 cursor-pointer',
                     simPhase === 'FOCUS'
-                      ? 'bg-accent text-white border-accent shadow-xs font-bold'
-                      : 'text-foreground-muted border-border hover:text-foreground'
+                      ? 'bg-accent text-accent-contrast border-accent shadow-xs'
+                      : 'text-foreground-secondary border-border hover:text-foreground hover:bg-surface-elevated'
                   )}
                 >
                   Focus (25m)
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleSimPhaseChange('SHORT_BREAK')}
                   className={cn(
-                    'text-[10px] font-mono uppercase px-2.5 py-1 rounded-lg border transition-all cursor-pointer',
+                    'text-xs font-medium px-3 py-1 rounded-lg border transition-[background-color,border-color,color] duration-150 cursor-pointer',
                     simPhase === 'SHORT_BREAK'
-                      ? 'bg-sky-500 text-white border-sky-500 shadow-xs font-bold'
-                      : 'text-foreground-muted border-border hover:text-foreground'
+                      ? 'bg-accent text-accent-contrast border-accent shadow-xs'
+                      : 'text-foreground-secondary border-border hover:text-foreground hover:bg-surface-elevated'
                   )}
                 >
                   Break (5m)
@@ -267,7 +249,7 @@ export const LandingHero: React.FC = () => {
               </div>
 
               {/* Digital Timer Face */}
-              <div className="text-5xl font-mono font-extrabold text-foreground my-2 tracking-tighter tabular-nums">
+              <div className="text-4xl sm:text-5xl font-mono font-bold text-foreground my-3 tracking-tight tabular-nums leading-none">
                 {formatSimTime(simSeconds)}
               </div>
 
@@ -277,7 +259,7 @@ export const LandingHero: React.FC = () => {
                   size="sm"
                   variant={simRunning ? 'secondary' : 'primary'}
                   onClick={() => setSimRunning(!simRunning)}
-                  className="gap-1.5 text-xs px-4 rounded-xl shadow-xs cursor-pointer font-semibold"
+                  className="gap-1.5 text-xs px-4 rounded-xl shadow-xs font-semibold"
                 >
                   {simRunning ? (
                     <>
@@ -292,59 +274,65 @@ export const LandingHero: React.FC = () => {
                   )}
                 </Button>
                 <button
+                  type="button"
                   onClick={() => {
                     setSimRunning(false);
                     setSimSeconds(simPhase === 'FOCUS' ? 1500 : 300);
                   }}
-                  className="p-1.5 rounded-lg text-foreground-muted hover:text-foreground hover:bg-surface-elevated transition-colors cursor-pointer"
+                  className="p-2 rounded-lg text-foreground-muted hover:text-foreground hover:bg-surface-elevated transition-colors cursor-pointer"
                   title="Reset timer"
+                  aria-label="Reset timer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     playTaskCompletionSound();
                     triggerConfetti({ particleCount: 30 });
                   }}
-                  className="p-1.5 rounded-lg text-foreground-muted hover:text-accent hover:bg-surface-elevated transition-colors cursor-pointer"
+                  className="p-2 rounded-lg text-foreground-muted hover:text-accent hover:bg-surface-elevated transition-colors cursor-pointer"
                   title="Test notification chime"
+                  aria-label="Test notification chime"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 text-[10px] font-mono text-foreground-muted mt-3">
-                <Clock className="w-3 h-3 text-accent" />
+              <div className="flex items-center gap-2 text-xs text-foreground-muted mt-3 tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
                 <span>Cycle 1 of 4</span>
-                <span>•</span>
-                <span className="text-foreground-secondary">1000ms Server Heartbeat</span>
+                <span className="text-border" aria-hidden="true">/</span>
+                <span className="text-foreground-secondary">1s server heartbeat</span>
               </div>
             </div>
 
             {/* Collaborative Tasks Interactive Demo */}
             <div className="md:col-span-7 space-y-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted font-mono flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-accent" /> Live Task Board
+                <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-accent" />
+                  Live task board
                 </span>
-                <span className="text-[10px] font-mono text-accent font-semibold px-2 py-0.5 rounded-full bg-accent/10 border border-accent/20">
-                  {simTasks.filter((t) => t.completed).length}/{simTasks.length} Completed
+                <span className="text-xs text-accent font-medium px-2.5 py-0.5 rounded-full bg-accent-muted border border-accent/25 tabular-nums">
+                  {simTasks.filter((t) => t.completed).length}/{simTasks.length} completed
                 </span>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 {simTasks.map((t) => (
-                  <div
+                  <button
                     key={t.id}
+                    type="button"
                     onClick={() => toggleTask(t.id)}
                     className={cn(
-                      'p-2.5 rounded-xl border flex items-center justify-between text-xs cursor-pointer transition-all duration-150',
+                      'w-full text-left p-3 rounded-xl border flex items-center justify-between text-sm cursor-pointer transition-[background-color,border-color,opacity] duration-150',
                       t.completed
-                        ? 'opacity-65 bg-surface-subtle/40 border-border-subtle'
-                        : 'bg-surface-subtle/90 border-border hover:border-accent/40 shadow-2xs'
+                        ? 'opacity-70 bg-surface-subtle/40 border-border-subtle'
+                        : 'bg-surface-subtle/90 border-border hover:border-accent/50'
                     )}
                   >
-                    <div className="flex items-center gap-2 min-w-0 pr-2">
+                    <div className="flex items-center gap-2.5 min-w-0 pr-3">
                       <CheckCircle2
                         className={cn(
                           'w-4 h-4 shrink-0 transition-colors',
@@ -353,7 +341,7 @@ export const LandingHero: React.FC = () => {
                       />
                       <span
                         className={cn(
-                          'truncate text-xs',
+                          'truncate text-sm',
                           t.completed
                             ? 'line-through text-foreground-muted'
                             : 'text-foreground font-medium'
@@ -365,21 +353,21 @@ export const LandingHero: React.FC = () => {
 
                     <span
                       className={cn(
-                        'text-[9px] px-1.5 py-0.5 rounded-md font-mono shrink-0 font-semibold',
+                        'text-xs px-2 py-0.5 rounded-md shrink-0 font-medium',
                         t.completed
-                          ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                          : 'bg-accent/15 text-accent border border-accent/30'
+                          ? 'bg-surface-elevated text-foreground-secondary border border-border'
+                          : 'bg-accent-muted text-accent border border-accent/30'
                       )}
                     >
                       {t.completed ? 'Done' : 'Active'}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
 
-              <p className="text-[10px] text-foreground-muted font-mono pt-1 flex items-center gap-1">
-                <Sparkles className="w-3 h-3 text-accent shrink-0" />
-                <span>Interactive live preview: click any task to trigger sound &amp; real-time completion state!</span>
+              <p className="text-xs text-foreground-muted pt-1 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span>Interactive preview: select any task to toggle completion and chime.</span>
               </p>
             </div>
           </div>

@@ -78,7 +78,7 @@ export class RoomController {
 
   static async getTimerState(req: Request, res: Response, next: NextFunction) {
     try {
-      const id = await RoomController.resolveRoomId(req.params.id as string);
+      const id = await RoomService.assertCanReadRoom(req.params.id as string, req.user!.id);
       const timerState = await TimerService.getAuthoritativeState(id);
       res.status(200).json({ success: true, data: timerState });
     } catch (error) {

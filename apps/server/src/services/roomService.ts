@@ -10,10 +10,33 @@ import {
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { TimerService } from './timerService';
 import { RoomActivityService } from './activityMemory';
+import type { Server as SocketIOServer } from 'socket.io';
 
 export class RoomService {
+  private static io: SocketIOServer | null = null;
+
+  static setSocketServer(io: SocketIOServer) {
+    this.io = io;
+  }
+
+  private static async evictUserFromRoomSockets(roomId: string, userId: string): Promise<void> {
+    TimerService.unregisterParticipant(roomId, userId);
+    if (!this.io) return;
+    try {
+      const sockets = await this.io.in(`room:${roomId}`).fetchSockets();
+      for (const s of sockets) {
+        if ((s.data as any)?.user?.id === userId) {
+          s.leave(`room:${roomId}`);
+          (s.data as any)?.joinedRooms?.delete(roomId);
+        }
+      }
+    } catch {
+      // Ignore socket eviction errors
+    }
+  }
+
   private static generateInviteCode(): string {
-    return crypto.randomBytes(4).toString('hex').toUpperCase(); // 8 characters
+    return crypto.randomBytes(6).toString('hex').toUpperCase(); // 12 characters (48 bits entropy)
   }
 
   static async createRoom(userId: string, input: CreateRoomInput): Promise<StudyRoom> {
@@ -145,6 +168,29 @@ export class RoomService {
         ],
       },
     });
+  }
+
+  static async assertCanReadRoom(roomIdOrCode: string, userId: string): Promise<string> {
+    const room = await this.findRoomByIdOrCode(roomIdOrCode);
+    if (!room) {
+      throw new NotFoundError('Study room not found');
+    }
+
+    if (!room.isPrivate) {
+      return room.id;
+    }
+
+    const member = await prisma.roomMember.findUnique({
+      where: {
+        roomId_userId: { roomId: room.id, userId },
+      },
+    });
+
+    if (!member) {
+      throw new ForbiddenError('You are not a member of this private room');
+    }
+
+    return room.id;
   }
 
   static async getRoomDetails(roomIdOrCode: string, userId: string): Promise<RoomStatePayload> {
@@ -435,6 +481,8 @@ export class RoomService {
         userId,
       },
     });
+
+    await this.evictUserFromRoomSockets(room.id, userId);
   }
 
   static async updateRoom(
@@ -611,11 +659,25 @@ export class RoomService {
       throw new BadRequestError('Cannot kick the room owner');
     }
 
+    const targetMember = await prisma.roomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId: targetUserId } },
+    });
+
+    if (!targetMember) {
+      return;
+    }
+
+    if (requesterMember.role === RoomRole.MODERATOR && targetMember.role !== RoomRole.MEMBER) {
+      throw new ForbiddenError('Moderators can only remove regular members');
+    }
+
     await prisma.roomMember.deleteMany({
       where: {
         roomId: room.id,
         userId: targetUserId,
       },
     });
+
+    await this.evictUserFromRoomSockets(room.id, targetUserId);
   }
 }

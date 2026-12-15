@@ -319,7 +319,7 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
                 onClick={handleToggleTimer}
                 disabled={!canControl}
                 className={cn(
-                  'text-6xl sm:text-7xl md:text-8xl font-mono font-light tracking-tight tabular-nums text-foreground select-none transition-all duration-150',
+                  'text-4xl sm:text-5xl md:text-[3.5rem] font-mono font-light tracking-tight tabular-nums text-foreground select-none transition-[color,transform] duration-150',
                   canControl && 'cursor-pointer hover:text-accent active:scale-98'
                 )}
                 title={canControl ? (isRunning ? 'Pause (Space)' : 'Start (Space)') : undefined}
@@ -473,7 +473,7 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
                 <span>{currentPhaseConfig.name}</span>
               </span>
 
-              <div className="text-8xl sm:text-9xl md:text-[11rem] font-mono font-light tracking-tighter tabular-nums text-white drop-shadow-2xl my-2">
+              <div className="text-6xl sm:text-7xl md:text-8xl font-mono font-light tracking-tight tabular-nums text-white drop-shadow-2xl my-2">
                 {formatTimeRemaining(secondsRemaining)}
               </div>
 

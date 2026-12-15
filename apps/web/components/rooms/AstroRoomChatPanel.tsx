@@ -643,18 +643,20 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
     <div
       ref={panelRef}
       className={cn(
-        'flex flex-col h-full min-h-0 bg-canvas/40 backdrop-blur-md overflow-hidden relative transition-colors duration-200 select-none',
+        'flex flex-col h-full min-h-0 bg-canvas/40 backdrop-blur-md overflow-hidden relative transition-colors duration-200',
         className
       )}
     >
       {/* Top Hairline Header / Segmented Switcher */}
       {privateChatMember ? (
-        <div className="flex items-center justify-between px-3 py-2 border-b border-border/50 shrink-0 bg-surface/50">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-border/60 shrink-0 bg-surface/60">
           <div className="flex items-center gap-2 min-w-0">
             <button
+              type="button"
               onClick={handleBackToRoomChat}
-              className="p-1 -ml-1 rounded-lg text-foreground-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
+              className="p-1.5 -ml-1 rounded-lg text-foreground-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
               title="Back to Room Chat"
+              aria-label="Back to room chat"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -664,21 +666,21 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                 <img
                   src={privateChatMember.avatarUrl}
                   alt={privateChatMember.name}
-                  className="w-6 h-6 rounded-full object-cover border border-border"
+                  className="w-7 h-7 rounded-full object-cover border border-border"
                 />
               ) : (
-                <div className="w-6 h-6 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center text-sm text-accent font-bold">
+                <div className="w-7 h-7 rounded-full bg-accent-muted border border-accent/40 flex items-center justify-center text-xs text-accent font-semibold">
                   {privateChatMember.name.charAt(0)}
                 </div>
               )}
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 absolute -bottom-0.5 -right-0.5 ring-1 ring-surface" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400 absolute -bottom-0.5 -right-0.5 ring-1 ring-surface" />
             </div>
 
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="text-sm font-semibold text-foreground truncate">
                 {privateChatMember.name}
               </span>
-              <span className="text-[9px] font-mono px-1.5 py-0.7 rounded-full bg-accent/15 border border-accent/30 text-accent font-medium flex items-center gap-0.5 shrink-0">
+              <span className="text-xs px-1.5 py-0.5 rounded-md bg-accent-muted border border-accent/30 text-accent font-medium inline-flex items-center gap-1 shrink-0">
                 <Lock className="w-3 h-3" />
                 1:1
               </span>
@@ -686,36 +688,38 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={handleBackToRoomChat}
-            className="p-1 rounded-md text-foreground-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
+            className="p-1.5 rounded-md text-foreground-muted hover:text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
             title="Close private chat"
+            aria-label="Close private chat"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       ) : (
-        <div className="px-3 py-2 border-b border-border/50 shrink-0">
+        <div className="px-3 py-2 border-b border-border/60 shrink-0">
           {/* Segmented Flat Control */}
-          <div className="flex items-center gap-1 p-0.5 bg-surface-subtle rounded-xl border border-border/60 w-full text-xs">
+          <div className="flex items-center gap-1 p-1 bg-surface-subtle rounded-xl border border-border/70 w-full text-xs">
             <button
               type="button"
               onClick={handleSelectChatTab}
               className={cn(
-                'flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer relative',
+                'flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-[background-color,border-color,color] duration-150 cursor-pointer relative',
                 activeTab === 'chat' && !privateChatMember
-                  ? 'bg-surface-elevated text-foreground font-semibold shadow-2xs border border-border/60'
-                  : 'text-foreground-muted hover:text-foreground'
+                  ? 'bg-surface-elevated text-foreground font-semibold border border-border/70'
+                  : 'text-foreground-secondary hover:text-foreground border border-transparent'
               )}
             >
               <MessageSquare className="w-3.5 h-3.5 text-accent" />
               <span>Chat</span>
               {unreadRoomCount > 0 && (activeTab !== 'chat' || privateChatMember !== null) ? (
-                <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-rose-500 text-white animate-pulse">
-                  +{unreadRoomCount}
+                <span className="text-xs font-semibold px-1.5 rounded-full bg-rose-500 text-white tabular-nums">
+                  {unreadRoomCount}
                 </span>
               ) : chatMessagesCount > 0 ? (
-                <span className="text-xs font-mono text-foreground-muted">
-                  ({chatMessagesCount})
+                <span className="text-xs text-foreground-muted tabular-nums">
+                  {chatMessagesCount}
                 </span>
               ) : null}
             </button>
@@ -724,20 +728,20 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
               type="button"
               onClick={() => setActiveTab('members')}
               className={cn(
-                'flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer relative',
+                'flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-[background-color,border-color,color] duration-150 cursor-pointer relative',
                 activeTab === 'members'
-                  ? 'bg-surface-elevated text-foreground font-semibold shadow-2xs border border-border/60'
-                  : 'text-foreground-muted hover:text-foreground'
+                  ? 'bg-surface-elevated text-foreground font-semibold border border-border/70'
+                  : 'text-foreground-secondary hover:text-foreground border border-transparent'
               )}
             >
               <Users className="w-3.5 h-3.5 text-accent" />
               <span>Members</span>
-              <span className="text-xs font-mono text-foreground-muted">
-                ({activeMembers.length + 1})
+              <span className="text-xs text-foreground-muted tabular-nums">
+                {activeMembers.length + 1}
               </span>
               {totalUnreadDirect > 0 && (
-                <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-rose-500 text-white animate-pulse">
-                  +{totalUnreadDirect}
+                <span className="text-xs font-semibold px-1.5 rounded-full bg-rose-500 text-white tabular-nums">
+                  {totalUnreadDirect}
                 </span>
               )}
             </button>
@@ -749,20 +753,14 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
       <div ref={contentAreaRef} className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {/* Incoming Direct Message Notification Banner */}
         {incomingDirectAlert && (
-          <div className="mx-2.5 mt-2 p-2 rounded-xl bg-accent/10 border border-accent/30 text-foreground flex items-center justify-between gap-2 shadow-2xs shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-accent" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground truncate">
-                  {incomingDirectAlert.senderName}
-                </p>
-                <p className="text-xs text-foreground-muted truncate max-w-42.5">
-                  {incomingDirectAlert.content}
-                </p>
-              </div>
+          <div className="mx-3 mt-2.5 p-2.5 rounded-xl bg-accent-muted border border-accent/35 text-foreground flex items-center justify-between gap-2 shrink-0">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-foreground truncate">
+                {incomingDirectAlert.senderName}
+              </p>
+              <p className="text-xs text-foreground-secondary truncate">
+                {incomingDirectAlert.content}
+              </p>
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
@@ -775,7 +773,7 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                   if (sender) handleOpenPrivateChat(sender);
                   setIncomingDirectAlert(null);
                 }}
-                className="text-xs font-bold px-2 py-0.5 rounded-md bg-accent text-white hover:bg-accent-hover transition-colors cursor-pointer"
+                className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-accent text-accent-contrast hover:bg-accent-hover transition-colors cursor-pointer"
               >
                 Reply
               </button>
@@ -784,8 +782,9 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                 onClick={() => setIncomingDirectAlert(null)}
                 className="p-1 text-foreground-muted hover:text-foreground rounded transition-colors cursor-pointer"
                 title="Dismiss"
+                aria-label="Dismiss message alert"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -794,21 +793,20 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
         {/* Tab 1: Members List */}
         {activeTab === 'members' && !privateChatMember ? (
           <div className="flex-1 overflow-y-auto p-3 space-y-2">
-            <div className="px-1 py-0.5 flex items-center justify-between text-xs font-mono text-foreground-muted uppercase tracking-wider">
-              <span>Study Group</span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>{onlineCount} online</span>
+            <div className="px-1 py-1 flex items-center justify-between text-xs font-medium text-foreground-muted">
+              <span>Study group</span>
+              <span className="tabular-nums text-foreground-secondary">
+                {onlineCount} online
               </span>
             </div>
 
             {activeMembers.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 text-center text-foreground-muted space-y-1.5">
                 <Users className="w-6 h-6 text-accent/60" />
-                <p className="text-xs font-medium text-foreground-secondary">
+                <p className="text-sm font-medium text-foreground-secondary">
                   No other members yet
                 </p>
-                <p className="text-sm text-foreground-muted max-w-47.5">
+                <p className="text-xs text-foreground-muted max-w-52 leading-relaxed">
                   Share the room code to invite peers to your Pomodoro session.
                 </p>
               </div>
@@ -818,7 +816,7 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                 return (
                   <div
                     key={member.id}
-                    className="group flex items-center justify-between p-2 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border/60 hover:border-border transition-all duration-150 relative"
+                    className="group flex items-center justify-between p-2.5 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border/60 hover:border-border transition-[background-color,border-color] duration-150 relative"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="relative shrink-0">
@@ -826,10 +824,10 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                           <img
                             src={member.avatarUrl}
                             alt={member.name}
-                            className="w-7 h-7 rounded-lg object-cover border border-border"
+                            className="w-8 h-8 rounded-lg object-cover border border-border"
                           />
                         ) : (
-                          <div className="w-7 h-7 rounded-lg bg-accent/20 border border-accent/40 text-accent flex items-center justify-center font-bold text-xs">
+                          <div className="w-8 h-8 rounded-lg bg-accent-muted border border-accent/40 text-accent flex items-center justify-center font-semibold text-xs">
                             {(member.name || 'M').charAt(0)}
                           </div>
                         )}
@@ -844,17 +842,17 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h4 className="text-xs font-semibold text-foreground truncate leading-tight">
+                          <h4 className="text-sm font-medium text-foreground truncate leading-tight">
                             {member.name}
                           </h4>
                           {unreadCount > 0 && (
-                            <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-full bg-rose-500 text-white animate-pulse">
-                              +{unreadCount}
+                            <span className="text-xs font-semibold px-1.5 rounded-full bg-rose-500 text-white tabular-nums">
+                              {unreadCount}
                             </span>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1.5 mt-0.5">
+                        <div className="flex items-center gap-1.5 mt-1">
                           {canManageRoles ? (
                             <div className="relative">
                               <button
@@ -865,23 +863,23 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                                   )
                                 }
                                 className={cn(
-                                  'text-[9px] font-mono px-1.5 py-0.5 rounded-md flex items-center gap-1 cursor-pointer transition-colors border',
+                                  'text-xs px-2 py-0.5 rounded-md flex items-center gap-1 cursor-pointer transition-colors border font-medium',
                                   member.role === 'OWNER'
                                     ? 'bg-amber-500/10 text-amber-500 border-amber-500/30'
                                     : member.role === 'MODERATOR'
                                     ? 'bg-blue-500/10 text-blue-400 border-blue-500/30 hover:bg-blue-500/20'
-                                    : 'bg-surface-elevated text-foreground-muted hover:text-foreground border-border/60'
+                                    : 'bg-surface-elevated text-foreground-secondary hover:text-foreground border-border/60'
                                 )}
                                 title="Click to manage role"
                               >
                                 {member.role === 'OWNER' ? (
-                                  <Crown className="w-2.5 h-2.5 text-amber-500" />
+                                  <Crown className="w-3 h-3 text-amber-500" />
                                 ) : member.role === 'MODERATOR' ? (
-                                  <Shield className="w-2.5 h-2.5 text-blue-400" />
+                                  <Shield className="w-3 h-3 text-blue-400" />
                                 ) : null}
                                 <span>{member.title}</span>
                                 {member.role !== 'OWNER' && (
-                                  <ChevronDown className="w-2.5 h-2.5 opacity-60" />
+                                  <ChevronDown className="w-3 h-3 opacity-60" />
                                 )}
                               </button>
 
@@ -891,8 +889,8 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                                     className="fixed inset-0 z-40"
                                     onClick={() => setRoleMenuOpenMemberId(null)}
                                   />
-                                  <div className="absolute left-0 top-full mt-1 w-48 bg-surface-elevated border border-border/80 rounded-xl shadow-xl p-1 z-50 space-y-0.5 text-xs backdrop-blur-xl animate-in fade-in zoom-in-95 duration-100">
-                                    <div className="px-2 py-1 text-[9px] font-mono uppercase text-foreground-muted border-b border-border/50">
+                                  <div className="absolute left-0 top-full mt-1 w-48 bg-surface-elevated border border-border rounded-xl shadow-xl p-1 z-50 space-y-0.5 text-xs backdrop-blur-xl">
+                                    <div className="px-2 py-1 text-xs font-medium text-foreground-muted border-b border-border/50">
                                       Role: {member.name.split(' ')[0]}
                                     </div>
 
@@ -905,9 +903,9 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                                             onUpdateMemberRole(member.id, 'MODERATOR');
                                           }
                                         }}
-                                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[11px] text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
+                                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
                                       >
-                                        <Shield className="w-3 h-3 text-blue-400 shrink-0" />
+                                        <Shield className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                                         <span>Promote to Moderator</span>
                                       </button>
                                     )}
@@ -921,9 +919,9 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                                             onUpdateMemberRole(member.id, 'MEMBER');
                                           }
                                         }}
-                                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[11px] text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
+                                        className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs text-foreground hover:bg-surface-subtle transition-colors cursor-pointer"
                                       >
-                                        <UserCheck className="w-3 h-3 text-foreground-muted shrink-0" />
+                                        <UserCheck className="w-3.5 h-3.5 text-foreground-muted shrink-0" />
                                         <span>Demote to Study Mate</span>
                                       </button>
                                     )}
@@ -942,9 +940,9 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                                           }
                                         }
                                       }}
-                                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-[11px] text-amber-500 hover:bg-amber-500/10 transition-colors cursor-pointer"
+                                      className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs text-amber-500 hover:bg-amber-500/10 transition-colors cursor-pointer"
                                     >
-                                      <Crown className="w-3 h-3 shrink-0" />
+                                      <Crown className="w-3.5 h-3.5 shrink-0" />
                                       <span>Transfer Room Host</span>
                                     </button>
                                   </div>
@@ -954,18 +952,18 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                           ) : (
                             <span
                               className={cn(
-                                'text-[9px] font-mono px-1.5 py-0.5 rounded-md flex items-center gap-1 border',
+                                'text-xs px-2 py-0.5 rounded-md flex items-center gap-1 border font-medium',
                                 member.role === 'OWNER'
                                   ? 'bg-amber-500/10 text-amber-500 border-amber-500/30'
                                   : member.role === 'MODERATOR'
                                   ? 'bg-blue-500/10 text-blue-400 border-blue-500/30'
-                                  : 'bg-surface-elevated text-foreground-muted border-border/60'
+                                  : 'bg-surface-elevated text-foreground-secondary border-border/60'
                               )}
                             >
                               {member.role === 'OWNER' ? (
-                                <Crown className="w-2.5 h-2.5 text-amber-500" />
+                                <Crown className="w-3 h-3 text-amber-500" />
                               ) : member.role === 'MODERATOR' ? (
-                                <Shield className="w-2.5 h-2.5 text-blue-400" />
+                                <Shield className="w-3 h-3 text-blue-400" />
                               ) : null}
                               <span>{member.title}</span>
                             </span>
@@ -978,14 +976,14 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                       onClick={() => handleOpenPrivateChat(member)}
                       type="button"
                       className={cn(
-                        'h-7 px-2.5 text-xs rounded-lg transition-all cursor-pointer shrink-0 inline-flex items-center gap-1 font-medium border',
+                        'h-8 px-2.5 text-xs rounded-lg transition-[background-color,border-color,color] duration-150 cursor-pointer shrink-0 inline-flex items-center gap-1 font-medium border',
                         unreadCount > 0
-                          ? 'bg-accent text-white border-accent shadow-xs'
-                          : 'border-border/80 text-foreground-secondary hover:text-accent hover:border-accent/40 bg-surface-elevated'
+                          ? 'bg-accent text-accent-contrast border-accent'
+                          : 'border-border text-foreground-secondary hover:text-accent hover:border-accent/40 bg-surface-elevated'
                       )}
                       title={`Direct message ${member.name}`}
                     >
-                      <MessageSquare className="w-3 h-3" />
+                      <MessageSquare className="w-3.5 h-3.5" />
                       <span>{unreadCount > 0 ? 'Reply' : 'Chat'}</span>
                     </button>
                   </div>
@@ -995,34 +993,34 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
 
             {/* Current User Card */}
             <div className="mt-2">
-              <div className="flex items-center justify-between p-2 rounded-xl bg-surface-subtle/80 border border-border/60">
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-subtle/80 border border-border/60">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="relative shrink-0">
                     {currentUser.avatarUrl ? (
                       <img
                         src={currentUser.avatarUrl}
                         alt={currentUser.name}
-                        className="w-7 h-7 rounded-lg object-cover border border-border"
+                        className="w-8 h-8 rounded-lg object-cover border border-border"
                       />
                     ) : (
-                      <div className="w-7 h-7 rounded-lg bg-accent/20 border border-accent/40 flex items-center justify-center text-xs text-accent font-bold">
+                      <div className="w-8 h-8 rounded-lg bg-accent-muted border border-accent/40 flex items-center justify-center text-xs text-accent font-semibold">
                         {(currentUser.name || 'U').charAt(0)}
                       </div>
                     )}
                     <span className="w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-surface absolute -bottom-0.5 -right-0.5" />
                   </div>
                   <div className="min-w-0">
-                    <h4 className="text-xs font-semibold text-foreground truncate leading-tight">
+                    <h4 className="text-sm font-medium text-foreground truncate leading-tight">
                       {currentUser.name} (You)
                     </h4>
-                    <p className="text-[10px] text-foreground-muted truncate leading-tight mt-0.5">
+                    <p className="text-xs text-foreground-muted truncate leading-tight mt-0.5">
                       {currentUser.title}
                     </p>
                   </div>
                 </div>
                 <span
                   className={cn(
-                    'text-[9px] font-mono px-2 py-0.5 rounded-full font-semibold border flex items-center gap-1',
+                    'text-xs px-2 py-0.5 rounded-md font-medium border flex items-center gap-1',
                     effectiveRole === 'OWNER'
                       ? 'bg-amber-500/10 text-amber-500 border-amber-500/30'
                       : effectiveRole === 'MODERATOR'
@@ -1030,8 +1028,8 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                       : 'bg-surface-elevated text-foreground-secondary border-border/60'
                   )}
                 >
-                  {effectiveRole === 'OWNER' && <Crown className="w-2.5 h-2.5" />}
-                  {effectiveRole === 'MODERATOR' && <Shield className="w-2.5 h-2.5" />}
+                  {effectiveRole === 'OWNER' && <Crown className="w-3 h-3" />}
+                  {effectiveRole === 'MODERATOR' && <Shield className="w-3 h-3" />}
                   <span>
                     {effectiveRole === 'OWNER'
                       ? 'Host'
@@ -1047,18 +1045,18 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
           /* Tab 2: Chronological Chat Feed */
           <div
             ref={feedScrollRef}
-            className="flex-1 overflow-y-auto px-3 py-2 space-y-2 min-h-0"
+            className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5 min-h-0 select-text"
           >
             {activeMessages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full min-h-35 text-center text-foreground-muted space-y-1.5 py-8">
+              <div className="flex flex-col items-center justify-center h-full min-h-36 text-center text-foreground-muted space-y-1.5 py-8">
                 <MessageSquare className="w-6 h-6 text-accent/60" />
-                <p className="text-xs font-medium text-foreground-secondary">
+                <p className="text-sm font-medium text-foreground-secondary">
                   {privateChatMember
                     ? `Direct chat with ${privateChatMember.name}`
                     : 'No messages yet'}
                 </p>
-                <p className="text-sm text-foreground-muted max-w-50">
-                  Send a live note, reaction, or mention someone with @
+                <p className="text-xs text-foreground-muted max-w-52 leading-relaxed">
+                  Send a note, reaction, or mention someone with @.
                 </p>
               </div>
             ) : (
@@ -1074,11 +1072,11 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
 
                 if (msg.isSystem) {
                   return (
-                    <div key={msg.id} className="flex items-center justify-center my-1">
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-subtle/70 border border-border/40 text-xs font-mono text-foreground-muted max-w-[95%]">
-                        <Sparkles className="w-2.5 h-2.5 text-accent shrink-0" />
+                    <div key={msg.id} className="flex items-center justify-center my-1.5">
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-subtle/80 border border-border/50 text-xs text-foreground-muted max-w-[95%]">
+                        <Sparkles className="w-3 h-3 text-accent shrink-0" />
                         <span className="truncate">{msg.content}</span>
-                        <span className="text-foreground-muted/60 shrink-0">
+                        <span className="text-foreground-muted/80 tabular-nums shrink-0">
                           {format(new Date(msg.timestamp), 'HH:mm')}
                         </span>
                       </div>
@@ -1092,25 +1090,26 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                     className={cn(
                       'flex flex-col max-w-[85%]',
                       isMe ? 'ml-auto items-end' : 'mr-auto items-start',
-                      isSameSenderAsPrev ? 'mt-0.5' : 'mt-2'
+                      isSameSenderAsPrev ? 'mt-0.5' : 'mt-2.5'
                     )}
                   >
                     {!isSameSenderAsPrev && (
-                      <div className="flex items-center gap-1.5 text-xs font-mono text-foreground-muted px-1 mb-0.5">
-                        <span className={cn('font-semibold', isMe ? 'text-accent' : 'text-foreground-secondary')}>
+                      <div className="flex items-center gap-2 text-xs text-foreground-muted px-1 mb-1">
+                        <span className={cn('font-medium', isMe ? 'text-accent' : 'text-foreground-secondary')}>
                           {isMe ? 'You' : msg.senderName}
                         </span>
-                        <span>•</span>
-                        <span>{format(new Date(msg.timestamp), 'HH:mm')}</span>
+                        <span className="tabular-nums text-foreground-muted">
+                          {format(new Date(msg.timestamp), 'HH:mm')}
+                        </span>
                       </div>
                     )}
 
                     <div
                       className={cn(
-                        'rounded-2xl px-3.5 py-1.5 text-sm leading-relaxed shadow-2xs transition-all wrap-break-word',
+                        'rounded-2xl px-3.5 py-2 text-sm leading-relaxed wrap-break-word',
                         isMe
-                          ? 'bg-accent/20 text-foreground border border-accent/35 rounded-tr-xs shadow-2xs backdrop-blur-xs'
-                          : 'bg-surface-subtle text-foreground rounded-tl-xs border border-border/60'
+                          ? 'bg-accent-muted text-foreground border border-accent/35 rounded-tr-xs'
+                          : 'bg-surface-subtle text-foreground rounded-tl-xs border border-border/70'
                       )}
                     >
                       {renderMessageContent(msg.content, isMe)}
@@ -1124,19 +1123,19 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
       </div>
 
       {/* Bottom Message Input Strip */}
-      <div className="p-2 sm:p-2.5 border-t border-border/50 shrink-0 space-y-1.5 relative bg-surface/50">
+      <div className="p-2.5 sm:p-3 border-t border-border/60 shrink-0 space-y-2 relative bg-surface/60">
         {/* Mention Autocomplete Popover */}
         {mentionQuery !== null && filteredMentionMembers.length > 0 && (
           <div
             ref={mentionPopoverRef}
             className="absolute bottom-full mb-2 left-2.5 right-2.5 bg-surface-elevated/95 border border-accent/40 rounded-xl shadow-2xl p-1.5 z-50 space-y-1 backdrop-blur-xl"
           >
-            <div className="px-2 py-1 border-b border-border/60 flex items-center justify-between text-[10px] font-mono text-foreground-muted">
-              <span className="flex items-center gap-1 font-semibold text-accent">
-                <AtSign className="w-3 h-3" />
-                <span>MENTION STUDY MATE</span>
+            <div className="px-2 py-1 border-b border-border/60 flex items-center justify-between text-xs text-foreground-muted">
+              <span className="flex items-center gap-1 font-medium text-accent">
+                <AtSign className="w-3.5 h-3.5" />
+                <span>Mention study mate</span>
               </span>
-              <span>↑↓ navigate • ↵ select</span>
+              <span>↑↓ navigate, Enter to select</span>
             </div>
 
             <div className="max-h-36 overflow-y-auto space-y-0.5">
@@ -1148,7 +1147,7 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                   className={cn(
                     'w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer',
                     index === mentionIndex
-                      ? 'bg-accent text-white'
+                      ? 'bg-accent text-accent-contrast'
                       : 'hover:bg-surface text-foreground'
                   )}
                 >
@@ -1160,23 +1159,23 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                         className="w-5 h-5 rounded-full object-cover border border-white/20"
                       />
                     ) : (
-                      <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center font-bold text-xs">
+                      <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center font-semibold text-xs">
                         {(member.name || 'M').charAt(0)}
                       </div>
                     )}
                     <span
                       className={cn(
-                        'w-1.5 h-1.5 rounded-full absolute -bottom-0.5 -right-0.2 ring-1 ring-surface',
+                        'w-1.5 h-1.5 rounded-full absolute -bottom-0.5 -right-0.5 ring-1 ring-surface',
                         member.isOnline ? 'bg-emerald-400' : 'bg-foreground-muted/40'
                       )}
                     />
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-semibold truncate">{member.name}</span>
-                      <span className="text-[9px] font-mono opacity-80 uppercase">
-                        {member.role}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium truncate">{member.name}</span>
+                      <span className="text-xs opacity-80">
+                        {member.title}
                       </span>
                     </div>
                   </div>
@@ -1193,8 +1192,9 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
               key={emoji}
               type="button"
               onClick={() => handleQuickReaction(emoji)}
-              className="w-8 h-8 rounded-lg hover:bg-surface-elevated text-xs flex items-center justify-center transition-transform hover:scale-110 active:scale-95 cursor-pointer select-none shrink-0"
+              className="w-8 h-8 rounded-lg hover:bg-surface-elevated text-sm flex items-center justify-center transition-transform hover:scale-110 active:scale-95 cursor-pointer select-none shrink-0"
               title={`React with ${emoji}`}
+              aria-label={`React with ${emoji}`}
             >
               {emoji}
             </button>
@@ -1202,7 +1202,7 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
         </div>
 
         {/* Message Input Box & Send Button */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <input
               ref={inputRef}
@@ -1210,12 +1210,12 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
               placeholder={
                 privateChatMember
                   ? `Message ${privateChatMember.name}...`
-                  : 'Send note to room (type @ to mention)...'
+                  : 'Message room (type @ to mention)...'
               }
               value={inputText}
               onChange={handleInputChange}
               onKeyDown={handleKeyDown}
-              className="w-full h-9 pl-3 pr-2.5 text-sm text-foreground placeholder:text-foreground-muted bg-surface-subtle border border-border/60 rounded-xl focus:border-accent focus:outline-hidden transition-colors"
+              className="w-full h-10 pl-3.5 pr-3 text-sm text-foreground placeholder:text-foreground-muted bg-surface-subtle border border-border rounded-xl focus:border-accent focus:outline-hidden transition-colors"
             />
           </div>
 
@@ -1224,14 +1224,15 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
             onClick={() => handleSend()}
             disabled={!inputText.trim()}
             className={cn(
-              'h-9 w-9 rounded-xl flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 shrink-0',
+              'h-10 w-10 rounded-xl flex items-center justify-center transition-[background-color,color,transform] duration-150 cursor-pointer active:scale-95 shrink-0',
               inputText.trim()
-                ? 'bg-accent hover:bg-accent-hover text-white'
-                : 'bg-surface-subtle text-foreground-muted/40 cursor-not-allowed border border-border/40'
+                ? 'bg-accent hover:bg-accent-hover text-accent-contrast'
+                : 'bg-surface-subtle text-foreground-muted cursor-not-allowed border border-border/60'
             )}
             title="Send Message (Enter)"
+            aria-label="Send message"
           >
-            <Send className="w-3.5 h-3.5" />
+            <Send className="w-4 h-4" />
           </button>
         </div>
       </div>

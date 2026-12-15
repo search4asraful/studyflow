@@ -39,14 +39,14 @@ export const Badge: React.FC<BadgeProps> = ({
   };
 
   const sizes = {
-    sm: 'text-[10px] px-2 py-0.5 rounded-md gap-1',
+    sm: 'text-xs px-2 py-0.5 rounded-md gap-1',
     md: 'text-xs px-2.5 py-1 rounded-lg gap-1.5',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center font-medium tracking-wide uppercase font-mono',
+        'inline-flex items-center font-medium',
         variants[variant],
         sizes[size],
         className

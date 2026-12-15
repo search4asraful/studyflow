@@ -56,7 +56,7 @@ export const Sidebar: React.FC = () => {
       <div className="space-y-4">
         {/* Navigation Section */}
         <div>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-muted px-3 mb-2 block">
+          <span className="text-xs font-medium text-foreground-muted px-3 mb-2 block">
             Navigation
           </span>
 
@@ -72,25 +72,21 @@ export const Sidebar: React.FC = () => {
                   onMouseEnter={() => handlePrefetch(link.href)}
                   onTouchStart={() => handlePrefetch(link.href)}
                   className={cn(
-                    'flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-all duration-150 group relative',
+                    'flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-[background-color,border-color,color] duration-150 group relative',
                     isActive
-                      ? 'bg-accent/15 text-accent font-semibold border border-accent/30 shadow-xs'
-                      : 'text-foreground-secondary hover:text-foreground hover:bg-surface-subtle'
+                      ? 'bg-accent-muted text-accent font-semibold border border-accent/30'
+                      : 'text-foreground-secondary hover:text-foreground hover:bg-surface-subtle border border-transparent'
                   )}
                 >
                   <div className="flex items-center gap-3">
                     <Icon
                       className={cn(
-                        'w-4 h-4 transition-transform group-hover:scale-110',
+                        'w-4 h-4 transition-colors',
                         isActive ? 'text-accent' : 'text-foreground-muted'
                       )}
                     />
                     <span>{link.label}</span>
                   </div>
-
-                  {isActive && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-xs shadow-accent" />
-                  )}
                 </Link>
               );
             })}
@@ -103,20 +99,20 @@ export const Sidebar: React.FC = () => {
         {/* Quick Room Action */}
         <Link
           href="/rooms/create"
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-accent hover:bg-accent-hover text-white text-xs font-semibold shadow-md shadow-accent/25 hover:shadow-lg hover:shadow-accent/35 transition-all group active:scale-[0.98]"
+          className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-accent hover:bg-accent-hover text-accent-contrast text-sm font-semibold shadow-sm shadow-accent/20 transition-[background-color,box-shadow,transform] duration-150 group active:scale-[0.98]"
         >
-          <Plus className="w-4 h-4 text-white group-hover:rotate-90 transition-transform duration-200" />
+          <Plus className="w-4 h-4" />
           <span>New Room</span>
         </Link>
 
         {/* Sign Out Button */}
         <button
           onClick={() => logout()}
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-medium text-red-500 hover:text-red-600 dark:text-white hover:bg-red-500/10 dark:bg-red-500/30 border border-red-500/20 hover:border-red-500/30 transition-all cursor-pointer shadow-2xs group"
+          className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-medium text-red-600 hover:text-red-700 dark:text-red-300 dark:hover:text-red-200 hover:bg-red-500/10 border border-red-500/25 hover:border-red-500/40 transition-[background-color,border-color,color] duration-150 cursor-pointer"
           title="Sign out of StudyFlow"
           type="button"
         >
-          <LogOut className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
+          <LogOut className="w-4 h-4" />
           <span>Sign Out</span>
         </button>
 

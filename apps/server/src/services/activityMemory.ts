@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { RoomActivity, SOCKET_EVENTS } from '../shared';
 import type { Server as SocketIOServer } from 'socket.io';
 
@@ -13,6 +14,7 @@ export class RoomActivityService {
   // Ephemeral in-memory ring buffer: roomId -> RoomActivity[]
   private static roomActivities = new Map<string, RoomActivity[]>();
   private static readonly MAX_ACTIVITIES_PER_ROOM = 100;
+  private static readonly MAX_ROOMS = 500;
 
   static setSocketServer(io: SocketIOServer) {
     this.io = io;
@@ -40,7 +42,7 @@ export class RoomActivityService {
     }
   ): RoomActivity {
     const activity: RoomActivity = {
-      id: `act_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      id: `act_${crypto.randomUUID()}`,
       roomId,
       userId: activityData.userId,
       userName: activityData.userName,
@@ -50,6 +52,12 @@ export class RoomActivityService {
     };
 
     if (!this.roomActivities.has(roomId)) {
+      if (this.roomActivities.size >= this.MAX_ROOMS) {
+        const oldestRoomId = this.roomActivities.keys().next().value;
+        if (oldestRoomId !== undefined) {
+          this.roomActivities.delete(oldestRoomId);
+        }
+      }
       this.roomActivities.set(roomId, []);
     }
     const list = this.roomActivities.get(roomId)!;

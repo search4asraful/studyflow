@@ -1,9 +1,25 @@
 import { z } from 'zod';
-import { TASK_PRIORITIES, TASK_STATUSES, TIMER_PHASES } from './constants';
+import { ROOM_ROLES, TASK_PRIORITIES, TASK_STATUSES, TIMER_PHASES } from './constants';
+
+const safeHttpUrl = z
+  .string()
+  .url()
+  .max(2048)
+  .refine(
+    (val) => {
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    { message: 'URL must use http:// or https:// protocol' }
+  );
 
 export const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(50),
-  email: z.string().email('Please enter a valid email address'),
+  email: z.string().email('Please enter a valid email address').max(254),
   password: z
     .string()
     .min(6, 'Password must be at least 6 characters')
@@ -11,16 +27,16 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('Please enter a valid email address'),
-  password: z.string().min(1, 'Password is required'),
+  email: z.string().email('Please enter a valid email address').max(254),
+  password: z.string().min(1, 'Password is required').max(100),
 });
 
 export const updateProfileSchema = z.object({
   name: z.string().min(2).max(50).optional(),
   bio: z.string().max(250).optional(),
-  avatarUrl: z.string().url().nullable().optional().or(z.literal('')),
+  avatarUrl: safeHttpUrl.nullable().optional().or(z.literal('')),
   dailyGoalMinutes: z.number().int().min(10).max(1440).optional(),
-  timezone: z.string().optional(),
+  timezone: z.string().max(64).optional(),
   themePreference: z.enum(['dark', 'light', 'system']).optional(),
   soundEnabled: z.boolean().optional(),
   autoStartBreaks: z.boolean().optional(),
@@ -28,8 +44,8 @@ export const updateProfileSchema = z.object({
 });
 
 export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required'),
-  newPassword: z.string().min(6, 'New password must be at least 6 characters'),
+  currentPassword: z.string().min(1, 'Current password is required').max(100),
+  newPassword: z.string().min(6, 'New password must be at least 6 characters').max(100),
 });
 
 export const createRoomSchema = z.object({
@@ -102,12 +118,30 @@ export const timerActionPayloadSchema = z.object({
 });
 
 export const timerSkipPayloadSchema = z.object({
-  roomId: z.string().uuid(),
+  roomId: z.string().min(1).max(64),
   targetPhase: z.enum([
     TIMER_PHASES.FOCUS,
     TIMER_PHASES.SHORT_BREAK,
     TIMER_PHASES.LONG_BREAK,
   ]).optional(),
+});
+
+export const skipTimerBodySchema = z.object({
+  targetPhase: z.enum([
+    TIMER_PHASES.FOCUS,
+    TIMER_PHASES.SHORT_BREAK,
+    TIMER_PHASES.LONG_BREAK,
+  ]).optional(),
+});
+
+export const updateMemberRoleSchema = z.object({
+  role: z.enum([ROOM_ROLES.OWNER, ROOM_ROLES.MODERATOR, ROOM_ROLES.MEMBER]),
+});
+
+export const roomChatPayloadSchema = z.object({
+  roomId: z.string().min(1).max(64),
+  message: z.string().trim().min(1).max(2000),
+  recipientId: z.string().uuid().optional(),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

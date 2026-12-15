@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../utils/errors';
-import { env } from '../config/env';
 
 export const errorHandler = (
   err: Error | AppError,

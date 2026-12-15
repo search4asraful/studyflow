@@ -16,48 +16,37 @@ export const LandingFooter: React.FC = () => {
               <img
                 src="/studyflow.png"
                 alt="StudyFlow Logo"
-                className="w-10 h-10 rounded-xl object-contain group-hover:scale-105 transition-transform"
+                className="w-9 h-9 rounded-xl object-contain"
               />
-              <span className="font-extrabold text-lg tracking-tight text-foreground">
+              <span className="font-bold text-lg tracking-[-0.02em] text-foreground">
                 StudyFlow
               </span>
             </Link>
 
-            <p className="text-xs text-foreground-secondary leading-relaxed font-normal">
+            <p className="text-sm text-foreground-secondary leading-relaxed font-normal">
               The authoritative digital study environment. Real-time synchronized Pomodoro sessions,
               collaborative Kanban tasks, and ephemeral live meeting streams.
             </p>
-
-            {/* Operational Status Dot */}
-            <div className="flex items-center gap-2 pt-1 text-xs text-foreground-muted">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-              </span>
-              <span className="font-mono text-[11px] text-foreground-secondary">
-                All Systems Operational
-              </span>
-            </div>
           </div>
 
-          {/* Navigation (Strictly Credits & Architecture, GitHub) */}
-          <div className="flex flex-wrap sm:flex-col items-center sm:items-end gap-3 sm:gap-4">
+          {/* Navigation (Credits & Architecture, GitHub) */}
+          <div className="flex flex-wrap sm:flex-col items-center sm:items-end gap-3">
             <Link
               href="/credits"
-              className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 text-xs font-semibold text-foreground-secondary hover:text-foreground transition-all duration-150 shadow-2xs hover:shadow-xs"
+              className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 text-xs font-medium text-foreground-secondary hover:text-foreground transition-[background-color,border-color,color] duration-150"
             >
               <Sparkles className="w-3.5 h-3.5 text-accent" />
               <span>Credits &amp; Architecture</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-foreground-muted group-hover:text-accent group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+              <ArrowUpRight className="w-3.5 h-3.5 text-foreground-muted group-hover:text-accent transition-colors" />
             </Link>
 
             <a
               href="https://github.com/search4asraful/studyflow"
               target="_blank"
-              rel="noreferrer"
-              className="group inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 text-xs font-semibold text-foreground-secondary hover:text-foreground transition-all duration-150 shadow-2xs hover:shadow-xs"
+              rel="noopener noreferrer"
+              className="group inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 text-xs font-medium text-foreground-secondary hover:text-foreground transition-[background-color,border-color,color] duration-150"
             >
-              <svg className="w-4 h-4 fill-current text-foreground-secondary group-hover:text-foreground transition-colors" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 fill-current text-foreground-secondary group-hover:text-foreground transition-colors" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                   fillRule="evenodd"
                   clipRule="evenodd"
@@ -65,7 +54,7 @@ export const LandingFooter: React.FC = () => {
                 />
               </svg>
               <span>GitHub</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-foreground-muted group-hover:text-foreground group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+              <ArrowUpRight className="w-3.5 h-3.5 text-foreground-muted group-hover:text-foreground transition-colors" />
             </a>
           </div>
         </div>
@@ -73,10 +62,10 @@ export const LandingFooter: React.FC = () => {
         {/* Bottom Attribution & Copyright */}
         <div className="pt-8 border-t border-border-subtle flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-foreground-muted">
           <p className="font-normal text-center sm:text-left">
-            Engineered by <span className="text-foreground font-medium">Group Astro</span> • ECSE Department Section D
+            Engineered by <span className="text-foreground font-medium">Group Astro</span> — ECSE Department Section D
           </p>
 
-          <p className="font-mono text-[11px] text-foreground-muted/80">
+          <p className="text-xs text-foreground-muted">
             © 2026 StudyFlow. All rights reserved.
           </p>
         </div>

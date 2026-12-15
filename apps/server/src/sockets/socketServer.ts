@@ -1,46 +1,64 @@
+import crypto from 'crypto';
 import { Server as HttpServer } from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { parseCookie } from 'cookie';
 import { env } from '../config/env';
+import { corsOriginValidator } from '../config/cors';
 import { prisma } from '../config/prisma';
 import { TimerService } from '../services/timerService';
 import { TaskService } from '../services/taskService';
 import { RoomService } from '../services/roomService';
 import { RoomActivityService } from '../services/activityMemory';
-import { SOCKET_EVENTS, SafeUser } from '../shared';
+import {
+  SOCKET_EVENTS,
+  SafeUser,
+  createTaskSchema,
+  updateTaskSchema,
+  timerSkipPayloadSchema,
+  updateMemberRoleSchema,
+  roomChatPayloadSchema,
+} from '../shared';
+
+interface SocketRateBucket {
+  count: number;
+  resetAt: number;
+}
 
 interface AuthenticatedSocket extends Socket {
   data: {
     user: SafeUser;
     joinedRooms: Set<string>;
     joiningRooms: Set<string>;
+    rateBuckets: Map<string, SocketRateBucket>;
   };
 }
 
-export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
-  const allowedOrigins = [
-    env.FRONTEND_URL.replace(/\/$/, ''),
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-  ];
+function checkSocketRateLimit(
+  socket: AuthenticatedSocket,
+  eventKey: string,
+  max: number,
+  windowMs: number
+): boolean {
+  const now = Date.now();
+  let bucket = socket.data.rateBuckets.get(eventKey);
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 1, resetAt: now + windowMs };
+    socket.data.rateBuckets.set(eventKey, bucket);
+    return true;
+  }
+  bucket.count += 1;
+  return bucket.count <= max;
+}
 
+export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
   const io = new SocketIOServer(httpServer, {
     cors: {
-      origin: (origin, callback) => {
-        if (!origin) return callback(null, true);
-        const cleanOrigin = origin.replace(/\/$/, '');
-        if (
-          allowedOrigins.includes(cleanOrigin) ||
-          cleanOrigin.endsWith('.vercel.app')
-        ) {
-          return callback(null, true);
-        }
-        return callback(null, true);
-      },
+      origin: corsOriginValidator,
       credentials: true,
       methods: ['GET', 'POST'],
     },
+    maxHttpBufferSize: 1e5, // 100 KB max message size
     pingInterval: 10000,
     pingTimeout: 5000,
   });
@@ -49,6 +67,7 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
   TimerService.setSocketServer(io);
   TaskService.setSocketServer(io);
   RoomActivityService.setSocketServer(io);
+  RoomService.setSocketServer(io);
 
   // Authentication Middleware
   io.use(async (socket: Socket, next) => {
@@ -68,7 +87,14 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
         return next(new Error('Authentication error: Token required'));
       }
 
-      const decoded = jwt.verify(token, env.JWT_SECRET) as { userId: string; email: string };
+      const decoded = jwt.verify(token, env.JWT_SECRET, {
+        algorithms: ['HS256'],
+      }) as Partial<{ userId: string; email: string }>;
+
+      if (typeof decoded.userId !== 'string' || !decoded.userId) {
+        return next(new Error('Authentication error: Invalid token'));
+      }
+
       const user = await prisma.user.findUnique({
         where: { id: decoded.userId },
         select: {
@@ -91,6 +117,7 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
       };
       socket.data.joinedRooms = new Set<string>();
       socket.data.joiningRooms = new Set<string>();
+      socket.data.rateBuckets = new Map<string, SocketRateBucket>();
 
       next();
     } catch (err) {
@@ -102,10 +129,26 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
     const socket = rawSocket as AuthenticatedSocket;
     const user = socket.data.user;
 
+    // General per-socket rate limiter for all events except lightweight latency pings
+    socket.use((packet, next) => {
+      const eventName = packet[0];
+      if (eventName === 'studyflow:ping') return next();
+      if (!checkSocketRateLimit(socket, 'global', 60, 10_000)) {
+        return next(new Error('Rate limit exceeded. Please slow down.'));
+      }
+      return next();
+    });
+
     // Join room
     socket.on(SOCKET_EVENTS.CLIENT.ROOM_JOIN, async (data: { roomId: string }, callback) => {
       const { roomId } = data || {};
-      if (!roomId) return;
+      if (!roomId || typeof roomId !== 'string') return;
+      if (!checkSocketRateLimit(socket, 'room:join', 20, 10_000)) {
+        if (typeof callback === 'function') {
+          callback({ success: false, error: 'Too many join requests. Please slow down.' });
+        }
+        return;
+      }
 
       // Prevent concurrent duplicate joins on the same socket
       if (socket.data.joiningRooms.has(roomId)) {
@@ -117,18 +160,13 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
       socket.data.joiningRooms.add(roomId);
 
       try {
-        const isAlreadyJoined = socket.data.joinedRooms.has(roomId);
-
-        // Verify or auto-join member
+        // Verify or auto-join member (always resolve to canonical room ID)
         const roomDetails = await RoomService.getRoomDetails(roomId, user.id);
         const resolvedRoomId = roomDetails.room.id;
+        const isAlreadyJoined = socket.data.joinedRooms.has(resolvedRoomId);
 
         socket.join(`room:${resolvedRoomId}`);
         socket.data.joinedRooms.add(resolvedRoomId);
-        if (resolvedRoomId !== roomId) {
-          socket.join(`room:${roomId}`);
-          socket.data.joinedRooms.add(roomId);
-        }
 
         TimerService.registerParticipant(resolvedRoomId, user.id);
 
@@ -176,8 +214,8 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
     // Leave room
     socket.on(SOCKET_EVENTS.CLIENT.ROOM_LEAVE, async (data: { roomId: string }) => {
       try {
-        const { roomId } = data;
-        if (!roomId) return;
+        const { roomId } = data || {};
+        if (!roomId || typeof roomId !== 'string') return;
 
         const room = await RoomService.findRoomByIdOrCode(roomId);
         const targetRoomId = room ? room.id : roomId;
@@ -213,6 +251,9 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
     // Timer controls
     socket.on(SOCKET_EVENTS.CLIENT.TIMER_START, async (data: { roomId: string }, callback) => {
       try {
+        if (!data || typeof data.roomId !== 'string' || !data.roomId) {
+          throw new Error('Valid roomId is required');
+        }
         const state = await TimerService.startTimer(data.roomId, user.id);
         if (typeof callback === 'function') callback({ success: true, data: state });
       } catch (err: any) {
@@ -223,6 +264,9 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
 
     socket.on(SOCKET_EVENTS.CLIENT.TIMER_PAUSE, async (data: { roomId: string }, callback) => {
       try {
+        if (!data || typeof data.roomId !== 'string' || !data.roomId) {
+          throw new Error('Valid roomId is required');
+        }
         const state = await TimerService.pauseTimer(data.roomId, user.id);
         if (typeof callback === 'function') callback({ success: true, data: state });
       } catch (err: any) {
@@ -233,6 +277,9 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
 
     socket.on(SOCKET_EVENTS.CLIENT.TIMER_RESUME, async (data: { roomId: string }, callback) => {
       try {
+        if (!data || typeof data.roomId !== 'string' || !data.roomId) {
+          throw new Error('Valid roomId is required');
+        }
         const state = await TimerService.resumeTimer(data.roomId, user.id);
         if (typeof callback === 'function') callback({ success: true, data: state });
       } catch (err: any) {
@@ -245,11 +292,13 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
       SOCKET_EVENTS.CLIENT.TIMER_SKIP,
       async (data: { roomId: string; targetPhase?: any }, callback) => {
         try {
-          const state = await TimerService.skipPhase(data.roomId, user.id, data.targetPhase);
+          const parsed = timerSkipPayloadSchema.parse(data);
+          const state = await TimerService.skipPhase(parsed.roomId, user.id, parsed.targetPhase);
           if (typeof callback === 'function') callback({ success: true, data: state });
         } catch (err: any) {
-          socket.emit(SOCKET_EVENTS.SERVER.ROOM_ERROR, { message: err.message });
-          if (typeof callback === 'function') callback({ success: false, error: err.message });
+          const message = err?.issues ? 'Invalid timer skip payload' : err.message;
+          socket.emit(SOCKET_EVENTS.SERVER.ROOM_ERROR, { message });
+          if (typeof callback === 'function') callback({ success: false, error: message });
         }
       }
     );
@@ -257,11 +306,13 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
     // Collaborative Task events
     socket.on(SOCKET_EVENTS.CLIENT.TASK_CREATE, async (data: any, callback) => {
       try {
-        const task = await TaskService.createTask(user.id, data);
+        const parsed = createTaskSchema.parse(data);
+        const task = await TaskService.createTask(user.id, parsed);
         if (typeof callback === 'function') callback({ success: true, data: task });
       } catch (err: any) {
-        socket.emit(SOCKET_EVENTS.SERVER.ROOM_ERROR, { message: err.message });
-        if (typeof callback === 'function') callback({ success: false, error: err.message });
+        const message = err?.issues ? 'Invalid task payload' : err.message;
+        socket.emit(SOCKET_EVENTS.SERVER.ROOM_ERROR, { message });
+        if (typeof callback === 'function') callback({ success: false, error: message });
       }
     });
 
@@ -269,17 +320,25 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
       SOCKET_EVENTS.CLIENT.TASK_UPDATE,
       async (data: { taskId: string; updates: any }, callback) => {
         try {
-          const task = await TaskService.updateTask(data.taskId, user.id, data.updates);
+          if (!data || typeof data.taskId !== 'string' || !data.taskId) {
+            throw new Error('Valid taskId is required');
+          }
+          const parsedUpdates = updateTaskSchema.parse(data.updates);
+          const task = await TaskService.updateTask(data.taskId, user.id, parsedUpdates);
           if (typeof callback === 'function') callback({ success: true, data: task });
         } catch (err: any) {
-          socket.emit(SOCKET_EVENTS.SERVER.ROOM_ERROR, { message: err.message });
-          if (typeof callback === 'function') callback({ success: false, error: err.message });
+          const message = err?.issues ? 'Invalid task update payload' : err.message;
+          socket.emit(SOCKET_EVENTS.SERVER.ROOM_ERROR, { message });
+          if (typeof callback === 'function') callback({ success: false, error: message });
         }
       }
     );
 
     socket.on(SOCKET_EVENTS.CLIENT.TASK_DELETE, async (data: { taskId: string }, callback) => {
       try {
+        if (!data || typeof data.taskId !== 'string' || !data.taskId) {
+          throw new Error('Valid taskId is required');
+        }
         await TaskService.deleteTask(data.taskId, user.id);
         if (typeof callback === 'function') callback({ success: true });
       } catch (err: any) {
@@ -290,6 +349,9 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
 
     socket.on(SOCKET_EVENTS.CLIENT.TASK_CLAIM, async (data: { taskId: string }, callback) => {
       try {
+        if (!data || typeof data.taskId !== 'string' || !data.taskId) {
+          throw new Error('Valid taskId is required');
+        }
         const task = await TaskService.claimTask(data.taskId, user.id);
         if (typeof callback === 'function') callback({ success: true, data: task });
       } catch (err: any) {
@@ -303,6 +365,9 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
 
     socket.on(SOCKET_EVENTS.CLIENT.TASK_UNASSIGN, async (data: { taskId: string }, callback) => {
       try {
+        if (!data || typeof data.taskId !== 'string' || !data.taskId) {
+          throw new Error('Valid taskId is required');
+        }
         const task = await TaskService.unassignTask(data.taskId, user.id);
         if (typeof callback === 'function') callback({ success: true, data: task });
       } catch (err: any) {
@@ -319,15 +384,18 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
       SOCKET_EVENTS.CLIENT.MEMBER_ROLE_UPDATE,
       async (data: { roomId: string; targetUserId: string; newRole: any }, callback) => {
         try {
-          const { roomId, targetUserId, newRole } = data;
-          if (!roomId || !targetUserId || !newRole) {
+          if (!data || typeof data.roomId !== 'string' || typeof data.targetUserId !== 'string') {
             throw new Error('Room ID, target user ID, and new role are required');
           }
+          const { role: newRole } = updateMemberRoleSchema.parse({ role: data.newRole });
 
-          const result = await RoomService.updateMemberRole(roomId, targetUserId, newRole, user.id);
+          const room = await RoomService.findRoomByIdOrCode(data.roomId);
+          const resolvedRoomId = room ? room.id : data.roomId;
+
+          const result = await RoomService.updateMemberRole(resolvedRoomId, data.targetUserId, newRole, user.id);
 
           const targetUser = await prisma.user.findUnique({
-            where: { id: targetUserId },
+            where: { id: data.targetUserId },
             select: { name: true },
           });
           const targetName = targetUser?.name || 'Member';
@@ -339,10 +407,10 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
           };
           const newLabel = roleLabels[newRole] || newRole;
 
-          // Broadcast to all participants in this room
-          io.to(`room:${roomId}`).emit(SOCKET_EVENTS.SERVER.MEMBER_ROLE_UPDATED, {
-            roomId,
-            targetUserId,
+          // Broadcast to all participants in this room (canonical room ID)
+          io.to(`room:${resolvedRoomId}`).emit(SOCKET_EVENTS.SERVER.MEMBER_ROLE_UPDATED, {
+            roomId: resolvedRoomId,
+            targetUserId: data.targetUserId,
             newRole,
             previousRole: result.previousRole,
             newOwnerId: result.newOwnerId,
@@ -359,7 +427,7 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
               ? `${user.name} demoted ${targetName} to Study Mate`
               : `${user.name} updated ${targetName}'s role to ${newLabel}`;
 
-          RoomActivityService.broadcastActivity(roomId, {
+          RoomActivityService.broadcastActivity(resolvedRoomId, {
             userId: user.id,
             userName: user.name,
             action: 'MEMBER_ROLE_UPDATED',
@@ -368,58 +436,104 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
 
           if (typeof callback === 'function') callback({ success: true, data: result });
         } catch (err: any) {
-          socket.emit(SOCKET_EVENTS.SERVER.ROOM_ERROR, { message: err.message });
-          if (typeof callback === 'function') callback({ success: false, error: err.message });
+          const message = err?.issues ? 'Invalid role update payload' : err.message;
+          socket.emit(SOCKET_EVENTS.SERVER.ROOM_ERROR, { message });
+          if (typeof callback === 'function') callback({ success: false, error: message });
         }
       }
     );
 
     // Participant heartbeat
     socket.on(SOCKET_EVENTS.CLIENT.PARTICIPANT_HEARTBEAT, async (data: { roomId: string }) => {
-      if (data?.roomId && socket.data.joinedRooms.has(data.roomId)) {
-        TimerService.registerParticipant(data.roomId, user.id);
-        await prisma.roomMember.updateMany({
-          where: { roomId: data.roomId, userId: user.id },
-          data: { lastActiveAt: new Date() },
-        });
+      if (data?.roomId && typeof data.roomId === 'string' && socket.data.joinedRooms.has(data.roomId)) {
+        if (!checkSocketRateLimit(socket, 'heartbeat', 10, 10_000)) return;
+        try {
+          const membership = await prisma.roomMember.findUnique({
+            where: { roomId_userId: { roomId: data.roomId, userId: user.id } },
+            select: { id: true },
+          });
+          if (!membership) {
+            socket.leave(`room:${data.roomId}`);
+            socket.data.joinedRooms.delete(data.roomId);
+            TimerService.unregisterParticipant(data.roomId, user.id);
+            return;
+          }
+          TimerService.registerParticipant(data.roomId, user.id);
+          await prisma.roomMember.updateMany({
+            where: { roomId: data.roomId, userId: user.id },
+            data: { lastActiveAt: new Date() },
+          });
+        } catch {
+          // Silently ignore transient heartbeat errors
+        }
       }
     });
 
     // Room real-time activity/chat (handled entirely in-memory via socket, zero database writes)
     socket.on(SOCKET_EVENTS.CLIENT.ROOM_CHAT, async (data: { roomId: string; message: string; recipientId?: string }) => {
-      if (!data?.roomId || !data?.message?.trim()) return;
-      if (!socket.data.joinedRooms.has(data.roomId)) {
-        return;
-      }
-
-      if (data.recipientId) {
-        // Direct private message between two meeting participants
-        const directActivity = {
-          id: `dm_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-          roomId: data.roomId,
-          userId: user.id,
-          userName: user.name,
-          action: 'DIRECT_CHAT',
-          details: data.message.trim(),
-          recipientId: data.recipientId,
-          createdAt: new Date().toISOString(),
-        };
-
-        const activeSockets = await io.in(`room:${data.roomId}`).fetchSockets();
-        for (const s of activeSockets) {
-          const clientSock = s as unknown as AuthenticatedSocket;
-          if (clientSock.data?.user?.id === data.recipientId || clientSock.data?.user?.id === user.id) {
-            clientSock.emit(SOCKET_EVENTS.SERVER.ROOM_ACTIVITY, directActivity);
-          }
+      try {
+        if (!checkSocketRateLimit(socket, 'room:chat', 20, 10_000)) {
+          socket.emit(SOCKET_EVENTS.SERVER.ROOM_ERROR, {
+            message: 'You are sending messages too quickly. Please slow down.',
+          });
+          return;
         }
-      } else {
-        // Broadcast group chat message to active room participants
-        RoomActivityService.broadcastActivity(data.roomId, {
-          userId: user.id,
-          userName: user.name,
-          action: 'CHAT_MESSAGE',
-          details: data.message.trim(),
+
+        const parsed = roomChatPayloadSchema.safeParse(data);
+        if (!parsed.success) return;
+
+        const { roomId: rawRoomId, message, recipientId } = parsed.data;
+        const room = await RoomService.findRoomByIdOrCode(rawRoomId);
+        if (!room) return;
+        const roomId = room.id;
+
+        if (!socket.data.joinedRooms.has(roomId)) {
+          return;
+        }
+
+        // Re-verify active room membership in DB so kicked/left users cannot keep chatting
+        const membership = await prisma.roomMember.findUnique({
+          where: { roomId_userId: { roomId, userId: user.id } },
+          select: { id: true },
         });
+        if (!membership) {
+          socket.leave(`room:${roomId}`);
+          socket.data.joinedRooms.delete(roomId);
+          TimerService.unregisterParticipant(roomId, user.id);
+          return;
+        }
+
+        if (recipientId) {
+          // Direct private message between two meeting participants
+          const directActivity = {
+            id: `dm_${crypto.randomUUID()}`,
+            roomId,
+            userId: user.id,
+            userName: user.name,
+            action: 'DIRECT_CHAT',
+            details: message,
+            recipientId,
+            createdAt: new Date().toISOString(),
+          };
+
+          const activeSockets = await io.in(`room:${roomId}`).fetchSockets();
+          for (const s of activeSockets) {
+            const clientSock = s as unknown as AuthenticatedSocket;
+            if (clientSock.data?.user?.id === recipientId || clientSock.data?.user?.id === user.id) {
+              clientSock.emit(SOCKET_EVENTS.SERVER.ROOM_ACTIVITY, directActivity);
+            }
+          }
+        } else {
+          // Broadcast group chat message to active room participants
+          RoomActivityService.broadcastActivity(roomId, {
+            userId: user.id,
+            userName: user.name,
+            action: 'CHAT_MESSAGE',
+            details: message,
+          });
+        }
+      } catch {
+        // Silently ignore malformed chat events
       }
     });
 

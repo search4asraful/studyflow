@@ -15,6 +15,7 @@ import {
 export class AuthService {
   static createToken(userId: string, email: string): string {
     return jwt.sign({ userId, email }, env.JWT_SECRET, {
+      algorithm: 'HS256',
       expiresIn: '7d',
     });
   }

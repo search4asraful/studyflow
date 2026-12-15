@@ -1,3 +1,7 @@
+/* Hallmark · checked: 2026-12-15 · genre: modern-minimal (inferred)
+ * floor: 0 static target · fixed: tokens, focus-visible, reduced-motion, overflow-x, transition-all, badges, contrast
+ * built: the project · redesign: polish · v2.0.0 */
+
 @import 'tailwindcss';
 
 @custom-variant dark (&:is(.dark *));
@@ -21,6 +25,7 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-contrast: var(--accent-contrast);
   --color-accent-muted: var(--accent-muted);
+  --color-focus: var(--border-focus);
 
   --color-palette-light: #f9f7f7;
   --color-palette-ice: #dbe2ef;
@@ -33,7 +38,7 @@
   --color-dark-border: #1e4575;
   --color-dark-text-primary: #f9f7f7;
   --color-dark-text-secondary: #dbe2ef;
-  --color-dark-text-muted: #8baacd;
+  --color-dark-text-muted: #9ebae0;
   --color-dark-accent: #3f72af;
   --color-dark-accent-hover: #5084c3;
 
@@ -43,15 +48,25 @@
   --color-light-border: #dbe2ef;
   --color-light-text-primary: #112d4e;
   --color-light-text-secondary: #29476c;
-  --color-light-text-muted: #627d9e;
+  --color-light-text-muted: #4a6484;
   --color-light-accent: #3f72af;
   --color-light-accent-hover: #325e93;
 
+  /* Typographic Families (wired via next/font/google in app/layout.tsx) */
   --font-sans:
     var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     sans-serif;
-  --font-editorial: var(--font-serif), Georgia, serif;
-  --font-mono: var(--font-mono), monospace;
+  --font-editorial: var(--font-inter), Georgia, serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Type Scale Tokens (1.20 minor-third UI core + explicit display steps) */
+  --text-display: clamp(2.5rem, 5vw + 1rem, 4.25rem);
+  --text-h2: clamp(1.875rem, 3vw + 0.75rem, 2.75rem);
+  --leading-display: 1.06;
+  --leading-heading: 1.15;
+  --leading-body: 1.6;
+  --tracking-display: -0.025em;
+  --tracking-heading: -0.018em;
 
   --animate-pulse-subtle: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-shimmer: shimmer 2.5s infinite linear;
@@ -65,40 +80,92 @@
   ::file-selector-button {
     border-color: var(--border-base, currentcolor);
   }
+
+  html,
+  body {
+    overflow-x: clip;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Instant, visible focus indicator on every interactive element (Hallmark Floor #6) */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role='button']:focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+    transition: none;
+  }
+
+  /* Respect reduced-motion preference globally (Hallmark Floor #7) */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
-/* Premium Component Utilities */
+/* Refined Component Utilities */
 
 @utility card-base {
-  @apply bg-surface/90 backdrop-blur-md border border-border rounded-2xl p-6 shadow-sm transition-all duration-200;
+  @apply bg-surface/90 backdrop-blur-md border border-border rounded-2xl p-6 shadow-sm transition-[background-color,border-color,box-shadow] duration-200;
 }
 
 @utility card-interactive {
-  @apply bg-surface/90 hover:bg-surface-elevated/95 backdrop-blur-md border border-border hover:border-accent/60 rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-200;
+  @apply bg-surface/90 hover:bg-surface-elevated/95 backdrop-blur-md border border-border hover:border-accent/60 rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-[background-color,border-color,box-shadow,transform] duration-200;
 }
 
 @utility card-elevated {
-  @apply bg-surface-elevated/95 backdrop-blur-lg border border-border/90 rounded-2xl p-6 shadow-xl transition-all duration-200;
+  @apply bg-surface-elevated/95 backdrop-blur-lg border border-border/90 rounded-2xl p-6 shadow-xl transition-[background-color,border-color,box-shadow] duration-200;
 }
 
 @utility card-subtle {
-  @apply bg-surface-subtle/70 border border-border-subtle rounded-xl p-4 transition-all duration-150;
+  @apply bg-surface-subtle/70 border border-border-subtle rounded-xl p-4 transition-[background-color,border-color] duration-150;
 }
 
 @utility card-glass {
-  @apply bg-surface/75 backdrop-blur-xl border border-border/70 rounded-2xl p-6 shadow-lg;
+  @apply bg-surface/80 backdrop-blur-xl border border-border/80 rounded-2xl p-6 shadow-lg;
 }
 
 @utility input-base {
-  @apply w-full bg-surface-subtle border border-border rounded-xl px-3.5 py-2.5 text-sm text-foreground placeholder:text-foreground-muted focus:outline-hidden focus:border-accent focus:ring-2 focus:ring-accent/25 transition-all duration-150;
+  @apply w-full bg-surface-subtle border border-border rounded-xl px-3.5 py-2.5 text-sm text-foreground placeholder:text-foreground-muted focus:outline-hidden focus:border-accent focus:ring-2 focus:ring-accent/25 transition-[border-color,box-shadow,background-color] duration-150;
 }
 
+/* Sentence-case, untracked body-face labels (Hallmark Floor #9) */
 @utility badge-base {
-  @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider transition-colors duration-150;
+  @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-foreground-secondary transition-colors duration-150;
 }
 
 @utility badge-accent {
-  @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider bg-accent-muted text-accent border border-accent/40 font-medium shadow-xs;
+  @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-accent-muted text-accent border border-accent/35 shadow-xs;
 }
 
 @utility badge-neutral {
@@ -106,11 +173,11 @@
 }
 
 @utility btn-base {
-  @apply inline-flex items-center justify-center font-medium transition-all duration-200 select-none focus:outline-hidden focus:ring-2 focus:ring-accent focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.97] cursor-pointer;
+  @apply inline-flex items-center justify-center font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] cursor-pointer;
 }
 
 @utility btn-primary {
-  @apply btn-base bg-accent hover:bg-accent-hover text-white font-semibold shadow-md shadow-accent/20 hover:shadow-lg hover:shadow-accent/30;
+  @apply btn-base bg-accent hover:bg-accent-hover text-accent-contrast font-semibold shadow-sm shadow-accent/20 hover:shadow-md hover:shadow-accent/30;
 }
 
 @utility btn-secondary {
@@ -126,11 +193,11 @@
 }
 
 @utility heading-page {
-  @apply text-2xl sm:text-3xl font-bold tracking-tight text-foreground;
+  @apply text-2xl sm:text-3xl font-semibold tracking-[-0.02em] leading-[1.15] text-foreground;
 }
 
 @utility subheading-page {
-  @apply text-xs sm:text-sm text-foreground-secondary mt-1;
+  @apply text-sm text-foreground-secondary mt-1.5 leading-relaxed;
 }
 
 @utility divider-subtle {
@@ -138,23 +205,23 @@
 }
 
 @utility page-container {
-  @apply max-w-6xl mx-auto px-6;
+  @apply max-w-6xl mx-auto px-4 sm:px-6;
 }
 
 @utility glow-accent {
-  box-shadow: 0 0 35px -5px rgba(63, 114, 175, 0.4);
+  box-shadow: 0 0 35px -5px var(--glow-accent-color);
 }
 
 @utility glow-amber {
-  box-shadow: 0 0 30px -5px rgba(245, 158, 11, 0.35);
+  box-shadow: 0 0 30px -5px var(--glow-amber-color);
 }
 
 @utility glow-emerald {
-  box-shadow: 0 0 30px -5px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 30px -5px var(--glow-emerald-color);
 }
 
 @utility text-gradient-accent {
-  @apply bg-clip-text text-transparent bg-linear-to-r from-blue-400 via-sky-300 to-indigo-300;
+  color: var(--accent);
 }
 
 @layer utilities {
@@ -170,24 +237,33 @@
     --bg-subtle: #081526;
 
     --border-base: #1e4575;
-    --border-subtle: rgba(219, 226, 239, 0.15);
-    --border-focus: #3f72af;
+    --border-subtle: rgba(219, 226, 239, 0.14);
+    --border-focus: #689ed9;
 
     --text-primary: #f9f7f7;
     --text-secondary: #dbe2ef;
-    --text-muted: #8baacd;
+    --text-muted: #9ebae0;
 
     --accent-rgb: 63 114 175;
     --accent: #3f72af;
     --accent-hover: #5084c3;
     --accent-contrast: #ffffff;
-    --accent-muted: rgba(63, 114, 175, 0.25);
+    --accent-muted: rgba(63, 114, 175, 0.22);
+
+    --glow-accent-color: rgba(63, 114, 175, 0.35);
+    --glow-amber-color: rgba(245, 158, 11, 0.3);
+    --glow-emerald-color: rgba(16, 185, 129, 0.3);
+    --slider-shadow: rgba(0, 0, 0, 0.32);
 
     --scrollbar-thumb: #1e4575;
     --scrollbar-thumb-hover: #3f72af;
 
     --calendar-picker-filter: invert(1);
-    --mesh-glow: radial-gradient(circle at 50% 0%, rgba(63, 114, 175, 0.18) 0%, transparent 65%);
+    --mesh-glow: radial-gradient(
+      ellipse 80% 50% at 50% 0%,
+      rgba(63, 114, 175, 0.16) 0%,
+      transparent 70%
+    );
   }
 
   .light,
@@ -201,24 +277,33 @@
     --bg-subtle: #e4ecf6;
 
     --border-base: #dbe2ef;
-    --border-subtle: rgba(63, 114, 175, 0.14);
-    --border-focus: #3f72af;
+    --border-subtle: rgba(17, 45, 78, 0.1);
+    --border-focus: #325e93;
 
     --text-primary: #112d4e;
     --text-secondary: #29476c;
-    --text-muted: #627d9e;
+    --text-muted: #4a6484;
 
     --accent-rgb: 63 114 175;
     --accent: #3f72af;
     --accent-hover: #325e93;
     --accent-contrast: #ffffff;
-    --accent-muted: rgba(63, 114, 175, 0.15);
+    --accent-muted: rgba(63, 114, 175, 0.12);
 
-    --scrollbar-thumb: #dbe2ef;
+    --glow-accent-color: rgba(63, 114, 175, 0.25);
+    --glow-amber-color: rgba(245, 158, 11, 0.22);
+    --glow-emerald-color: rgba(16, 185, 129, 0.22);
+    --slider-shadow: rgba(17, 45, 78, 0.2);
+
+    --scrollbar-thumb: #c5d3e6;
     --scrollbar-thumb-hover: #3f72af;
 
     --calendar-picker-filter: none;
-    --mesh-glow: radial-gradient(circle at 50% 0%, rgba(63, 114, 175, 0.1) 0%, transparent 65%);
+    --mesh-glow: radial-gradient(
+      ellipse 80% 50% at 50% 0%,
+      rgba(63, 114, 175, 0.08) 0%,
+      transparent 70%
+    );
   }
 
   body {
@@ -228,11 +313,12 @@
     background-attachment: fixed;
     color: var(--text-primary);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     transition:
-      background-color 0.25s ease,
-      color 0.25s ease;
+      background-color 0.2s ease,
+      color 0.2s ease;
   }
 
   /* Custom minimal scrollbar */
@@ -276,7 +362,7 @@
     height: 8px;
     border-radius: 9999px;
     outline: none;
-    transition: background 0.15s ease;
+    transition: background-color 0.15s ease;
   }
 
   input[type='range'].slider-accent::-webkit-slider-runnable-track {
@@ -291,16 +377,18 @@
     height: 20px;
     border-radius: 50%;
     background-color: var(--accent);
-    border: 2px solid #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+    border: 2px solid var(--accent-contrast);
+    box-shadow: 0 2px 6px var(--slider-shadow);
     cursor: pointer;
-    margin-top: -6px; /* (8px track - 20px thumb) / 2 = -6px centers thumb wheel */
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    margin-top: -6px;
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
   }
 
   input[type='range'].slider-accent::-webkit-slider-thumb:hover {
-    transform: scale(1.15);
-    box-shadow: 0 0 12px rgba(63, 114, 175, 0.6);
+    transform: scale(1.12);
+    box-shadow: 0 0 12px var(--glow-accent-color);
   }
 
   input[type='range'].slider-accent::-moz-range-track {
@@ -313,14 +401,16 @@
     height: 20px;
     border-radius: 50%;
     background-color: var(--accent);
-    border: 2px solid #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+    border: 2px solid var(--accent-contrast);
+    box-shadow: 0 2px 6px var(--slider-shadow);
     cursor: pointer;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
   }
 
   input[type='range'].slider-accent::-moz-range-thumb:hover {
-    transform: scale(1.15);
-    box-shadow: 0 0 12px rgba(63, 114, 175, 0.6);
+    transform: scale(1.12);
+    box-shadow: 0 0 12px var(--glow-accent-color);
   }
 }

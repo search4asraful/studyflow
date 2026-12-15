@@ -13,19 +13,19 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', isLoading = false, children, disabled, ...props }, ref) => {
     const baseStyles =
-      'inline-flex items-center justify-center font-medium transition-all duration-200 select-none focus:outline-hidden focus:ring-2 focus:ring-accent/40 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none active:scale-[0.97] cursor-pointer';
+      'inline-flex items-center justify-center font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] cursor-pointer';
 
     const variants = {
       primary:
-        'bg-accent hover:bg-accent-hover text-white font-semibold shadow-md shadow-accent/25 hover:shadow-lg hover:shadow-accent/35 border border-white/10',
+        'bg-accent hover:bg-accent-hover text-accent-contrast font-semibold shadow-sm shadow-accent/20 hover:shadow-md hover:shadow-accent/30',
       secondary:
-        'bg-surface-elevated hover:bg-surface-subtle text-foreground border border-border shadow-2xs hover:border-accent/40',
+        'bg-surface-elevated hover:bg-surface-subtle text-foreground border border-border hover:border-accent/40',
       outline:
-        'border border-border hover:border-accent/60 hover:bg-surface-elevated text-foreground shadow-2xs',
+        'border border-border hover:border-accent/60 hover:bg-surface-elevated text-foreground',
       ghost:
         'hover:bg-surface-elevated text-foreground-secondary hover:text-foreground',
       danger:
-        'bg-red-500/15 hover:bg-red-500/25 text-red-700 dark:text-red-300 border border-red-500/30 focus:ring-red-500 font-medium shadow-2xs',
+        'bg-red-500/15 hover:bg-red-500/25 text-red-700 dark:text-red-300 border border-red-500/30 font-medium',
     };
 
     const sizes = {

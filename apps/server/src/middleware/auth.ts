@@ -30,7 +30,13 @@ export const authenticate = async (req: Request, _res: Response, next: NextFunct
       throw new UnauthorizedError('Authentication token required');
     }
 
-    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    const decoded = jwt.verify(token, env.JWT_SECRET, {
+      algorithms: ['HS256'],
+    }) as Partial<JwtPayload>;
+
+    if (typeof decoded.userId !== 'string' || !decoded.userId) {
+      throw new UnauthorizedError('Invalid or expired authentication token');
+    }
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },

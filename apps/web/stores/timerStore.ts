@@ -10,6 +10,7 @@ interface TimerStoreState {
   currentCycle: number;
   totalPhaseDuration: number;
   percentRemaining: number;
+  serverClockOffset: number; // serverTime - clientTime (ms)
 
   syncAuthoritativeState: (state: AuthoritativeTimerState) => void;
   syncTick: (remainingSeconds: number, serverTimestamp: number) => void;
@@ -25,6 +26,7 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
   currentCycle: 1,
   totalPhaseDuration: 25 * 60,
   percentRemaining: 100,
+  serverClockOffset: 0,
 
   syncAuthoritativeState: (state) => {
     const prevState = get().authoritativeState;
@@ -36,16 +38,13 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
       playCompletionChime();
     }
 
+    const offset =
+      typeof state.serverTimestamp === 'number'
+        ? state.serverTimestamp - Date.now()
+        : get().serverClockOffset;
+
     const duration = state.totalPhaseDuration || 1500;
-    let accurateRemaining = state.remainingSeconds;
-
-    if (state.status === 'RUNNING' && state.startedAt) {
-      const elapsed = Math.floor((Date.now() - new Date(state.startedAt).getTime()) / 1000);
-      if (elapsed > 0) {
-        accurateRemaining = Math.max(0, state.remainingSeconds - elapsed);
-      }
-    }
-
+    const accurateRemaining = Math.max(0, Math.min(duration, state.remainingSeconds));
     const percent = Math.min(100, Math.max(0, (accurateRemaining / duration) * 100));
 
     set({
@@ -56,43 +55,77 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
       currentCycle: state.currentCycle,
       totalPhaseDuration: duration,
       percentRemaining: percent,
+      serverClockOffset: offset,
     });
   },
 
-  syncTick: (serverRemaining, _serverTimestamp) => {
-    const currentDisplay = get().displaySeconds;
-    const duration = get().totalPhaseDuration;
+  syncTick: (serverRemaining, serverTimestamp) => {
+    const state = get();
+    const duration = state.totalPhaseDuration || 1500;
+    const nextOffset =
+      typeof serverTimestamp === 'number'
+        ? serverTimestamp - Date.now()
+        : state.serverClockOffset;
 
-    // Reconcile if client drifted by more than 1 second
-    if (Math.abs(currentDisplay - serverRemaining) >= 1) {
-      const percent = Math.min(100, Math.max(0, (serverRemaining / duration) * 100));
+    // Never jump backwards by 1s from phase offset between client and server intervals.
+    // Reconcile immediately if client is ahead of server or drifted by more than 1s.
+    const drift = Math.abs(state.displaySeconds - serverRemaining);
+    const shouldUpdate = serverRemaining < state.displaySeconds || drift > 1;
+
+    if (shouldUpdate) {
+      const clamped = Math.max(0, Math.min(duration, serverRemaining));
+      const percent = Math.min(100, Math.max(0, (clamped / duration) * 100));
       set({
-        displaySeconds: serverRemaining,
+        displaySeconds: clamped,
         percentRemaining: percent,
+        serverClockOffset: nextOffset,
       });
+    } else if (nextOffset !== state.serverClockOffset) {
+      set({ serverClockOffset: nextOffset });
     }
   },
 
   localTick: () => {
     const state = get();
-    if (state.status === 'RUNNING' && state.displaySeconds > 0) {
-      const nextSeconds = state.displaySeconds - 1;
-      const percent = Math.min(
-        100,
-        Math.max(0, (nextSeconds / state.totalPhaseDuration) * 100)
-      );
-      set({
-        displaySeconds: nextSeconds,
-        percentRemaining: percent,
-      });
+    if (state.status !== 'RUNNING') return;
 
-      // Warning countdown audio 2-3 seconds before cycle ends
-      if (nextSeconds > 0 && nextSeconds <= 3 && state.totalPhaseDuration > 5) {
-        playTimerCountdownTick(nextSeconds);
-      } else if (nextSeconds === 0) {
-        // Cycle fully complete! Play digital alarm clock sound
-        playCompletionChime();
-      }
+    const duration = state.totalPhaseDuration || 1500;
+    const auth = state.authoritativeState;
+
+    // When we have an authoritative running anchor, compute elapsed time directly
+    // so client & server always agree and never bounce back and forth by 1s.
+    let nextSeconds: number;
+    if (auth && auth.status === 'RUNNING' && auth.startedAt) {
+      const serverNow = Date.now() + state.serverClockOffset;
+      const elapsed = Math.floor((serverNow - new Date(auth.startedAt).getTime()) / 1000);
+      const anchorRemaining =
+        auth.remainingSeconds +
+        (typeof auth.serverTimestamp === 'number'
+          ? Math.max(0, Math.floor((auth.serverTimestamp - new Date(auth.startedAt).getTime()) / 1000))
+          : 0);
+      nextSeconds = Math.max(0, Math.min(duration, anchorRemaining - Math.max(0, elapsed)));
+    } else if (state.displaySeconds > 0) {
+      nextSeconds = state.displaySeconds - 1;
+    } else {
+      return;
+    }
+
+    if (nextSeconds === state.displaySeconds) return;
+
+    // Never tick backwards while running
+    if (nextSeconds > state.displaySeconds) return;
+
+    const percent = Math.min(100, Math.max(0, (nextSeconds / duration) * 100));
+    set({
+      displaySeconds: nextSeconds,
+      percentRemaining: percent,
+    });
+
+    // Warning countdown audio 1-3 seconds before cycle ends
+    if (nextSeconds > 0 && nextSeconds <= 3 && duration > 5) {
+      playTimerCountdownTick(nextSeconds);
+    } else if (nextSeconds === 0) {
+      playCompletionChime();
     }
   },
 
@@ -105,5 +138,6 @@ export const useTimerStore = create<TimerStoreState>((set, get) => ({
       currentCycle: 1,
       totalPhaseDuration: 25 * 60,
       percentRemaining: 100,
+      serverClockOffset: 0,
     }),
 }));
