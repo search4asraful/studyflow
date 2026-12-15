@@ -1,6 +1,6 @@
-/* Hallmark · checked: 2026-12-15 · genre: modern-minimal (inferred)
- * floor: 0 static target · fixed: tokens, focus-visible, reduced-motion, overflow-x, transition-all, badges, contrast
- * built: the project · redesign: polish · v2.0.0 */
+/* Hallmark · v2.0.0 · genre: modern-minimal · theme: console (deal: manual) · console: graphite/paper
+ * redesign: full · hero: Stage (asymmetric) · nav: edge-aligned · footer: mast · signature: live study instrument
+ * floor: 0 static targets · critique: hairline three-step graphite surface, Host Grotesk 500 + Atkinson Hyperlegible Mono, amber=person cool=instrument, zero shadows or glows */
 
 @import 'tailwindcss';
 
@@ -15,61 +15,44 @@
 
   --color-border: var(--border-base);
   --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
   --color-border-focus: var(--border-focus);
 
   --color-foreground: var(--text-primary);
   --color-foreground-secondary: var(--text-secondary);
   --color-foreground-muted: var(--text-muted);
 
+  /* Semantic dual-signal system: accent (amber) = person/action, cool (azure) = instrument/measurement */
   --color-accent: rgb(var(--accent-rgb));
   --color-accent-hover: var(--accent-hover);
   --color-accent-contrast: var(--accent-contrast);
   --color-accent-muted: var(--accent-muted);
+
+  --color-cool: rgb(var(--cool-rgb));
+  --color-cool-muted: var(--cool-muted);
+  --color-cool-border: var(--cool-border);
+
   --color-focus: var(--border-focus);
-
-  --color-palette-light: #f9f7f7;
-  --color-palette-ice: #dbe2ef;
-  --color-palette-blue: #3f72af;
-  --color-palette-navy: #112d4e;
-
-  --color-dark-bg: #0b1a2f;
-  --color-dark-surface: #112d4e;
-  --color-dark-elevated: #1b3e69;
-  --color-dark-border: #1e4575;
-  --color-dark-text-primary: #f9f7f7;
-  --color-dark-text-secondary: #dbe2ef;
-  --color-dark-text-muted: #9ebae0;
-  --color-dark-accent: #3f72af;
-  --color-dark-accent-hover: #5084c3;
-
-  --color-light-bg: #f9f7f7;
-  --color-light-surface: #ffffff;
-  --color-light-elevated: #eef3f9;
-  --color-light-border: #dbe2ef;
-  --color-light-text-primary: #112d4e;
-  --color-light-text-secondary: #29476c;
-  --color-light-text-muted: #4a6484;
-  --color-light-accent: #3f72af;
-  --color-light-accent-hover: #325e93;
 
   /* Typographic Families (wired via next/font/google in app/layout.tsx) */
   --font-sans:
-    var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    sans-serif;
-  --font-editorial: var(--font-inter), Georgia, serif;
-  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+    var(--font-host-grotesk), -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, sans-serif;
+  --font-editorial: var(--font-host-grotesk), Georgia, serif;
+  --font-mono:
+    var(--font-atkinson-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Type Scale Tokens (1.20 minor-third UI core + explicit display steps) */
-  --text-display: clamp(2.5rem, 5vw + 1rem, 4.25rem);
-  --text-h2: clamp(1.875rem, 3vw + 0.75rem, 2.75rem);
-  --leading-display: 1.06;
-  --leading-heading: 1.15;
-  --leading-body: 1.6;
-  --tracking-display: -0.025em;
-  --tracking-heading: -0.018em;
+  /* Modular Type Scale: 1.20 minor-third UI core + explicit display steps */
+  --text-display: clamp(2.5rem, 4.6vw + 0.75rem, 4rem);
+  --text-h2: clamp(1.75rem, 2.6vw + 0.65rem, 2.5rem);
+  --leading-display: 1.04;
+  --leading-heading: 1.1;
+  --leading-body: 1.55;
+  --tracking-display: -0.03em;
+  --tracking-heading: -0.02em;
 
-  --animate-pulse-subtle: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  --animate-shimmer: shimmer 2.5s infinite linear;
+  --radius-panel: 10px;
+  --radius-control: 6px;
 }
 
 @layer base {
@@ -96,6 +79,8 @@
   h2,
   h3,
   h4 {
+    font-family: var(--font-sans);
+    font-weight: 500;
     text-wrap: balance;
     overflow-wrap: break-word;
     min-width: 0;
@@ -108,12 +93,18 @@
   /* Instant, visible focus indicator on every interactive element (Hallmark Floor #6) */
   a:focus-visible,
   button:focus-visible,
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible,
   [role='button']:focus-visible {
     outline: 2px solid var(--border-focus);
     outline-offset: 2px;
+    transition: none;
+  }
+
+  /* Flush focus ring on form controls so height/position never visually shift on focus */
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 1.5px solid var(--border-focus);
+    outline-offset: -1px;
     transition: none;
   }
 
@@ -133,59 +124,68 @@
   }
 }
 
-/* Refined Component Utilities */
+/* Measured instrument numerals — Atkinson Hyperlegible Mono with slashed zero */
+@utility font-measured {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
 
+/* Console Hairline Panel Utilities (no drop shadows, no glows, no glass) */
 @utility card-base {
-  @apply bg-surface/90 backdrop-blur-md border border-border rounded-2xl p-6 shadow-sm transition-[background-color,border-color,box-shadow] duration-200;
+  @apply bg-surface border border-border rounded-[10px] p-6 transition-[background-color,border-color] duration-150;
 }
 
 @utility card-interactive {
-  @apply bg-surface/90 hover:bg-surface-elevated/95 backdrop-blur-md border border-border hover:border-accent/60 rounded-2xl p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-[background-color,border-color,box-shadow,transform] duration-200;
+  @apply bg-surface hover:bg-surface-elevated border border-border hover:border-border-strong rounded-[10px] p-6 transition-[background-color,border-color] duration-150;
 }
 
 @utility card-elevated {
-  @apply bg-surface-elevated/95 backdrop-blur-lg border border-border/90 rounded-2xl p-6 shadow-xl transition-[background-color,border-color,box-shadow] duration-200;
+  @apply bg-surface-elevated border border-border-strong rounded-[10px] p-6 transition-[background-color,border-color] duration-150;
 }
 
 @utility card-subtle {
-  @apply bg-surface-subtle/70 border border-border-subtle rounded-xl p-4 transition-[background-color,border-color] duration-150;
+  @apply bg-surface-subtle border border-border-subtle rounded-[6px] p-4 transition-[background-color,border-color] duration-150;
 }
 
 @utility card-glass {
-  @apply bg-surface/80 backdrop-blur-xl border border-border/80 rounded-2xl p-6 shadow-lg;
+  @apply bg-surface border border-border rounded-[10px] p-6;
 }
 
 @utility input-base {
-  @apply w-full bg-surface-subtle border border-border rounded-xl px-3.5 py-2.5 text-sm text-foreground placeholder:text-foreground-muted focus:outline-hidden focus:border-accent focus:ring-2 focus:ring-accent/25 transition-[border-color,box-shadow,background-color] duration-150;
+  @apply w-full bg-surface-subtle border border-border rounded-[6px] px-3.5 py-2.5 text-sm text-foreground placeholder:text-foreground-muted focus:border-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus transition-[border-color,background-color] duration-150;
 }
 
 /* Sentence-case, untracked body-face labels (Hallmark Floor #9) */
 @utility badge-base {
-  @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-foreground-secondary transition-colors duration-150;
+  @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium text-foreground-secondary border border-border transition-colors duration-150;
 }
 
 @utility badge-accent {
-  @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-accent-muted text-accent border border-accent/35 shadow-xs;
+  @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium bg-accent-muted text-accent border border-accent/35;
+}
+
+@utility badge-cool {
+  @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] text-xs font-medium bg-cool-muted text-cool border border-cool-border;
 }
 
 @utility badge-neutral {
-  @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-medium bg-surface-elevated text-foreground-secondary border border-border;
+  @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] text-xs font-medium bg-surface-elevated text-foreground-secondary border border-border;
 }
 
 @utility btn-base {
-  @apply inline-flex items-center justify-center font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 disabled:pointer-events-none active:scale-[0.98] cursor-pointer;
+  @apply inline-flex items-center justify-center rounded-[6px] font-medium transition-[background-color,border-color,color,transform] duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 disabled:pointer-events-none active:translate-y-px cursor-pointer;
 }
 
 @utility btn-primary {
-  @apply btn-base bg-accent hover:bg-accent-hover text-accent-contrast font-semibold shadow-sm shadow-accent/20 hover:shadow-md hover:shadow-accent/30;
+  @apply btn-base bg-accent hover:bg-accent-hover text-accent-contrast font-medium border border-accent hover:border-accent-hover;
 }
 
 @utility btn-secondary {
-  @apply btn-base bg-surface-elevated hover:bg-surface-subtle text-foreground border border-border shadow-xs hover:border-accent/40;
+  @apply btn-base bg-surface-elevated hover:bg-surface-subtle text-foreground border border-border-strong;
 }
 
 @utility btn-outline {
-  @apply btn-base border border-border hover:border-accent hover:bg-surface-elevated text-foreground;
+  @apply btn-base bg-surface border border-border-strong hover:border-accent text-foreground;
 }
 
 @utility btn-ghost {
@@ -193,7 +193,7 @@
 }
 
 @utility heading-page {
-  @apply text-2xl sm:text-3xl font-semibold tracking-[-0.02em] leading-[1.15] text-foreground;
+  @apply text-2xl sm:text-3xl font-medium tracking-[-0.025em] leading-[1.1] text-foreground;
 }
 
 @utility subheading-page {
@@ -208,20 +208,13 @@
   @apply max-w-6xl mx-auto px-4 sm:px-6;
 }
 
-@utility glow-accent {
-  box-shadow: 0 0 35px -5px var(--glow-accent-color);
-}
-
-@utility glow-amber {
-  box-shadow: 0 0 30px -5px var(--glow-amber-color);
-}
-
-@utility glow-emerald {
-  box-shadow: 0 0 30px -5px var(--glow-emerald-color);
-}
-
-@utility text-gradient-accent {
-  color: var(--accent);
+/* Single-surface seam grid: panels cut from one container with 1px rules */
+@utility seam-grid {
+  background-color: var(--border-base);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+  gap: 1px;
 }
 
 @layer utilities {
@@ -230,87 +223,80 @@
   [data-theme='dark'] {
     color-scheme: dark;
 
-    /* Signature Midnight Navy Palette */
-    --bg-canvas: #0b1a2f;
-    --bg-surface: #112d4e;
-    --bg-elevated: #1b3e69;
-    --bg-subtle: #081526;
+    /* Console: Graphite (three neutral lightness steps, zero glow) */
+    --bg-canvas: #0f1115;
+    --bg-surface: #161a20;
+    --bg-elevated: #1e232c;
+    --bg-subtle: #0a0c0f;
 
-    --border-base: #1e4575;
-    --border-subtle: rgba(219, 226, 239, 0.14);
-    --border-focus: #689ed9;
+    --border-base: #2a303b;
+    --border-strong: #3d4554;
+    --border-subtle: rgba(242, 244, 247, 0.08);
+    --border-focus: #f5b942;
 
-    --text-primary: #f9f7f7;
-    --text-secondary: #dbe2ef;
-    --text-muted: #9ebae0;
+    --text-primary: #f2f4f7;
+    --text-secondary: #c9d0da;
+    --text-muted: #9aa4b2;
 
-    --accent-rgb: 63 114 175;
-    --accent: #3f72af;
-    --accent-hover: #5084c3;
-    --accent-contrast: #ffffff;
-    --accent-muted: rgba(63, 114, 175, 0.22);
+    /* Amber = person / primary control (10.62:1 contrast with #181104) */
+    --accent-rgb: 245 185 66;
+    --accent: #f5b942;
+    --accent-hover: #f8ca6b;
+    --accent-contrast: #181104;
+    --accent-muted: rgba(245, 185, 66, 0.12);
 
-    --glow-accent-color: rgba(63, 114, 175, 0.35);
-    --glow-amber-color: rgba(245, 158, 11, 0.3);
-    --glow-emerald-color: rgba(16, 185, 129, 0.3);
-    --slider-shadow: rgba(0, 0, 0, 0.32);
+    /* Cool azure = instrument / system measurement (8.76:1 on #161A20) */
+    --cool-rgb: 94 194 247;
+    --cool: #5ec2f7;
+    --cool-muted: rgba(94, 194, 247, 0.12);
+    --cool-border: rgba(94, 194, 247, 0.34);
 
-    --scrollbar-thumb: #1e4575;
-    --scrollbar-thumb-hover: #3f72af;
-
+    --slider-shadow: rgba(0, 0, 0, 0.5);
+    --scrollbar-thumb: #2a303b;
+    --scrollbar-thumb-hover: #5ec2f7;
     --calendar-picker-filter: invert(1);
-    --mesh-glow: radial-gradient(
-      ellipse 80% 50% at 50% 0%,
-      rgba(63, 114, 175, 0.16) 0%,
-      transparent 70%
-    );
   }
 
   .light,
   [data-theme='light'] {
     color-scheme: light;
 
-    /* Inverted Ice-Blue Porcelain Theme */
-    --bg-canvas: #f9f7f7;
+    /* Console: Paper (warm architectural paper, deep graphite ink) */
+    --bg-canvas: #f8f7f4;
     --bg-surface: #ffffff;
-    --bg-elevated: #eef3f9;
-    --bg-subtle: #e4ecf6;
+    --bg-elevated: #f0eeea;
+    --bg-subtle: #ebe8e2;
 
-    --border-base: #dbe2ef;
-    --border-subtle: rgba(17, 45, 78, 0.1);
-    --border-focus: #325e93;
+    --border-base: #d8d4cc;
+    --border-strong: #b9b3a8;
+    --border-subtle: rgba(21, 20, 18, 0.08);
+    --border-focus: #9a5200;
 
-    --text-primary: #112d4e;
-    --text-secondary: #29476c;
-    --text-muted: #4a6484;
+    --text-primary: #151412;
+    --text-secondary: #383633;
+    --text-muted: #5c5a55;
 
-    --accent-rgb: 63 114 175;
-    --accent: #3f72af;
-    --accent-hover: #325e93;
+    /* Amber = person / primary control (5.86:1 with #FFFFFF) */
+    --accent-rgb: 154 82 0;
+    --accent: #9a5200;
+    --accent-hover: #7c4200;
     --accent-contrast: #ffffff;
-    --accent-muted: rgba(63, 114, 175, 0.12);
+    --accent-muted: rgba(154, 82, 0, 0.09);
 
-    --glow-accent-color: rgba(63, 114, 175, 0.25);
-    --glow-amber-color: rgba(245, 158, 11, 0.22);
-    --glow-emerald-color: rgba(16, 185, 129, 0.22);
-    --slider-shadow: rgba(17, 45, 78, 0.2);
+    /* Cool azure = instrument / system measurement (5.93:1 on #FFFFFF) */
+    --cool-rgb: 3 105 161;
+    --cool: #0369a1;
+    --cool-muted: rgba(3, 105, 161, 0.09);
+    --cool-border: rgba(3, 105, 161, 0.3);
 
-    --scrollbar-thumb: #c5d3e6;
-    --scrollbar-thumb-hover: #3f72af;
-
+    --slider-shadow: rgba(21, 20, 18, 0.18);
+    --scrollbar-thumb: #c9c4ba;
+    --scrollbar-thumb-hover: #0369a1;
     --calendar-picker-filter: none;
-    --mesh-glow: radial-gradient(
-      ellipse 80% 50% at 50% 0%,
-      rgba(63, 114, 175, 0.08) 0%,
-      transparent 70%
-    );
   }
 
   body {
     background-color: var(--bg-canvas);
-    background-image: var(--mesh-glow);
-    background-repeat: no-repeat;
-    background-attachment: fixed;
     color: var(--text-primary);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     font-variant-numeric: tabular-nums;
@@ -333,7 +319,7 @@
 
   ::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
-    border-radius: 9999px;
+    border-radius: 3px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
@@ -341,8 +327,8 @@
   }
 
   ::selection {
-    background: var(--accent);
-    color: var(--accent-contrast);
+    background: color-mix(in oklab, var(--accent) 26%, transparent);
+    color: var(--text-primary);
   }
 
   select option {
@@ -359,58 +345,52 @@
   input[type='range'].slider-accent {
     -webkit-appearance: none;
     appearance: none;
-    height: 8px;
-    border-radius: 9999px;
+    height: 6px;
+    border-radius: 3px;
     outline: none;
     transition: background-color 0.15s ease;
   }
 
   input[type='range'].slider-accent::-webkit-slider-runnable-track {
-    height: 8px;
-    border-radius: 9999px;
+    height: 6px;
+    border-radius: 3px;
   }
 
   input[type='range'].slider-accent::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
     background-color: var(--accent);
     border: 2px solid var(--accent-contrast);
-    box-shadow: 0 2px 6px var(--slider-shadow);
+    box-shadow: 0 1px 4px var(--slider-shadow);
     cursor: pointer;
     margin-top: -6px;
-    transition:
-      transform 0.15s ease,
-      box-shadow 0.15s ease;
+    transition: transform 0.15s ease;
   }
 
   input[type='range'].slider-accent::-webkit-slider-thumb:hover {
-    transform: scale(1.12);
-    box-shadow: 0 0 12px var(--glow-accent-color);
+    transform: scale(1.08);
   }
 
   input[type='range'].slider-accent::-moz-range-track {
-    height: 8px;
-    border-radius: 9999px;
+    height: 6px;
+    border-radius: 3px;
   }
 
   input[type='range'].slider-accent::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
     background-color: var(--accent);
     border: 2px solid var(--accent-contrast);
-    box-shadow: 0 2px 6px var(--slider-shadow);
+    box-shadow: 0 1px 4px var(--slider-shadow);
     cursor: pointer;
-    transition:
-      transform 0.15s ease,
-      box-shadow 0.15s ease;
+    transition: transform 0.15s ease;
   }
 
   input[type='range'].slider-accent::-moz-range-thumb:hover {
-    transform: scale(1.12);
-    box-shadow: 0 0 12px var(--glow-accent-color);
+    transform: scale(1.08);
   }
 }

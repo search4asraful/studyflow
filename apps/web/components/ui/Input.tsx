@@ -25,7 +25,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           id={inputId}
           className={cn(
             'input-base',
-            error && 'border-red-500 focus:border-red-500 focus:ring-red-500',
+            error && 'border-red-500 focus:border-red-500 focus-visible:outline-red-500',
             className
           )}
           {...props}

@@ -7,12 +7,12 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { HeroAmbientCanvas } from '../../components/landing/HeroAmbientCanvas';
+import { GuestGuard } from '../../components/layout/GuestGuard';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
-import { GuestGuard } from '../../components/layout/GuestGuard';
 import { apiRequest } from '../../lib/api';
-import { triggerConfetti } from '../../lib/confetti';
 import { useAuthStore } from '../../stores/authStore';
 
 const loginSchema = z.object({
@@ -42,84 +42,101 @@ export default function LoginPage() {
         body: JSON.stringify(data),
       });
       setUser(res.user);
-      triggerConfetti({ particleCount: 50 });
-      toast.success(`Welcome back, ${res.user.name}!`);
+      toast.success(`Welcome back, ${res.user.name}`);
       router.push('/dashboard');
     } catch (err: any) {
-      toast.error(err.message || 'Login failed');
+      toast.error(err.message || 'Sign in failed');
     }
   };
 
   return (
     <GuestGuard>
-      <div className="min-h-screen bg-canvas flex flex-col justify-center items-center px-4 py-12 relative transition-colors duration-200 overflow-hidden">
-        {/* Background ambient radial glow */}
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-accent/15 rounded-full blur-[140px] pointer-events-none" />
+      <div className="relative min-h-screen bg-canvas text-foreground flex flex-col transition-colors duration-150 overflow-x-clip">
+        {/* Full-screen ambient background animation from hero section */}
+        <div className="fixed inset-0 z-0 pointer-events-none">
+          <HeroAmbientCanvas active={isSubmitting} />
+        </div>
 
-        {/* Top Controls */}
-        <div className="absolute top-6 left-6 right-6 flex items-center justify-between">
+        {/* Transparent top bar */}
+        <header className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-foreground-secondary hover:text-foreground transition-colors"
+            className="inline-flex items-center gap-1.5 text-sm text-foreground-secondary hover:text-foreground transition-colors duration-150"
           >
-            <ArrowLeft className="w-4 h-4" />
-            Back to Home
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Back to home</span>
           </Link>
-          <ThemeToggle />
-        </div>
+          <ThemeToggle className="bg-transparent border-border/80 hover:bg-surface" />
+        </header>
 
-        <Link href="/" className="flex items-center gap-2.5 mb-8 group relative z-10">
-          <img
-            src="/studyflow.png"
-            alt="StudyFlow Logo"
-            className="w-12 h-12 rounded-2xl object-contain group-hover:scale-105 transition-transform"
-          />
-          <span className="font-bold text-2xl tracking-tight text-foreground">StudyFlow</span>
-        </Link>
-
-        <div className="w-full max-w-md card-elevated p-8 shadow-2xl relative z-10 border-accent/25">
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-foreground tracking-tight">Sign in to your account</h2>
-            <p className="text-xs text-foreground-secondary mt-1">
-              Access your collaborative study rooms, Pomodoro timers, and shared tasks.
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <Input
-              label="Email address"
-              type="email"
-              placeholder="you@university.edu"
-              {...register('email')}
-              error={errors.email?.message}
-            />
-
-            <Input
-              label="Password"
-              type="password"
-              placeholder="••••••••"
-              {...register('password')}
-              error={errors.password?.message}
-            />
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              className="w-full mt-3 font-semibold shadow-md shadow-accent/25"
-              isLoading={isSubmitting}
-            >
-              Sign In
-            </Button>
-          </form>
-
-          <p className="text-center text-xs text-foreground-muted mt-6">
-            Don&apos;t have an account?{' '}
-            <Link href="/register" className="text-accent hover:underline font-semibold">
-              Create an account
+        {/* Centered ruled console form */}
+        <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 pb-16 pt-4">
+          <div className="w-full max-w-[420px] space-y-6">
+            <Link href="/" className="inline-flex items-center gap-2.5 select-none">
+              <img
+                src="/studyflow.png"
+                alt="StudyFlow logo"
+                className="w-9 h-9 object-contain shrink-0"
+              />
+              <span className="font-medium text-lg tracking-[-0.025em] text-foreground leading-none">
+                StudyFlow
+              </span>
             </Link>
-          </p>
-        </div>
+
+            <div className="bg-surface border border-border-strong rounded-[10px] overflow-hidden">
+              <div className="p-6 sm:p-8 space-y-6">
+                <div className="space-y-1.5">
+                  <h1 className="text-[1.75rem] font-medium tracking-[-0.025em] leading-[1.12] text-foreground">
+                    Sign in
+                  </h1>
+                  <p className="text-sm text-foreground-secondary leading-[1.5]">
+                    Access your study rooms, synchronized timers, and tasks.
+                  </p>
+                </div>
+
+                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+                  <Input
+                    label="Email address"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@university.edu"
+                    {...register('email')}
+                    error={errors.email?.message}
+                  />
+
+                  <Input
+                    label="Password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    {...register('password')}
+                    error={errors.password?.message}
+                  />
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="md"
+                    className="w-full h-10 mt-2"
+                    isLoading={isSubmitting}
+                  >
+                    Sign in
+                  </Button>
+                </form>
+              </div>
+
+              <div className="px-6 sm:px-8 py-4 bg-surface-subtle border-t border-border text-sm text-foreground-muted">
+                New to StudyFlow?{' '}
+                <Link
+                  href="/register"
+                  className="text-foreground hover:text-accent font-medium underline underline-offset-4 decoration-border-strong hover:decoration-accent transition-colors duration-150"
+                >
+                  Create an account
+                </Link>
+              </div>
+            </div>
+          </div>
+        </main>
       </div>
     </GuestGuard>
   );

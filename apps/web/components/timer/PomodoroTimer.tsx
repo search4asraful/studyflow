@@ -13,12 +13,11 @@ import {
   Coffee,
   Maximize2,
   Minimize2,
-  CheckCircle2,
   Shield,
   Target,
   Check,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { triggerConfetti } from '../../lib/confetti';
 import { playTimerCountdownTick, playCompletionChime } from '../../lib/audio';
 

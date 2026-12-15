@@ -22,7 +22,6 @@ import {
   KeyRound,
   Loader2,
   Search,
-  Sparkles,
   Copy,
   Check,
 } from 'lucide-react';

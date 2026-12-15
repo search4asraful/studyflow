@@ -16,8 +16,12 @@ import {
   Search,
   X,
   ArrowRight,
+  Home,
+  LogIn,
+  UserPlus,
 } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
+import { useAuthStore } from '../../stores/authStore';
 import { triggerConfetti } from '../../lib/confetti';
 import { cn } from '../../lib/utils';
 
@@ -39,32 +43,41 @@ interface CommandPaletteProps {
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose }) => {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const [mounted, setMounted] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const isLoggedIn = mounted && (Boolean(user) || isAuthenticated);
+
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // Pre-warms routes for perceived 0ms instantaneous navigation
+  // Pre-warm only routes allowed for the current session state
   useEffect(() => {
-    if (isOpen) {
-      try {
+    if (!isOpen) return;
+    try {
+      if (isLoggedIn) {
         router.prefetch('/dashboard');
         router.prefetch('/rooms');
         router.prefetch('/tasks');
         router.prefetch('/analytics');
         router.prefetch('/settings');
         router.prefetch('/rooms/create');
-      } catch {
-        // Handled silently
+      } else {
+        router.prefetch('/');
+        router.prefetch('/login');
+        router.prefetch('/register');
       }
+    } catch {
+      // Handled silently
     }
-  }, [isOpen, router]);
+  }, [isOpen, isLoggedIn, router]);
 
-  // Lock body scroll cleanly when open without horizontal layout jump
+  // Lock body scroll cleanly when open
   useEffect(() => {
     if (isOpen) {
       const originalOverflow = document.body.style.overflow;
@@ -75,82 +88,123 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     }
   }, [isOpen]);
 
-  const commands: CommandItem[] = useMemo(
-    () => [
+  const commands: CommandItem[] = useMemo(() => {
+    const authCommands: CommandItem[] = [
       {
         id: 'nav-dashboard',
         category: 'Navigation',
-        title: 'Go to Dashboard',
-        subtitle: 'Overview of focus streak, weekly trends & active rooms',
-        icon: <LayoutDashboard className="w-4 h-4 text-accent" />,
+        title: 'Dashboard',
+        subtitle: 'Overview of daily goal, streak, rooms, and tasks',
+        icon: <LayoutDashboard className="w-4 h-4" aria-hidden="true" />,
         shortcut: 'G D',
         action: () => router.push('/dashboard'),
       },
       {
         id: 'nav-rooms',
         category: 'Navigation',
-        title: 'Browse Study Rooms',
-        subtitle: 'Join public rooms or enter with an invite code',
-        icon: <Timer className="w-4 h-4 text-accent" />,
+        title: 'Study rooms',
+        subtitle: 'Browse public rooms or join with an invite code',
+        icon: <Timer className="w-4 h-4" aria-hidden="true" />,
         shortcut: 'G R',
         action: () => router.push('/rooms'),
       },
       {
         id: 'nav-tasks',
         category: 'Navigation',
-        title: 'View My Tasks',
-        subtitle: 'Manage and update your personal and room action items',
-        icon: <CheckSquare className="w-4 h-4 text-accent" />,
+        title: 'My tasks',
+        subtitle: 'Manage personal and shared room tasks',
+        icon: <CheckSquare className="w-4 h-4" aria-hidden="true" />,
         shortcut: 'G T',
         action: () => router.push('/tasks'),
       },
       {
         id: 'nav-analytics',
         category: 'Navigation',
-        title: 'View Productivity Analytics',
-        subtitle: 'Detailed charts, streak statistics & focus allocations',
-        icon: <BarChart3 className="w-4 h-4 text-accent" />,
+        title: 'Analytics',
+        subtitle: 'Focus trends, streaks, and session history',
+        icon: <BarChart3 className="w-4 h-4" aria-hidden="true" />,
         shortcut: 'G A',
         action: () => router.push('/analytics'),
       },
       {
         id: 'nav-settings',
         category: 'Navigation',
-        title: 'Settings & Profile',
-        subtitle: 'Personalize sound chimes, targets and security',
-        icon: <Settings className="w-4 h-4 text-accent" />,
+        title: 'Settings',
+        subtitle: 'Profile, daily goal, audio cues, and security',
+        icon: <Settings className="w-4 h-4" aria-hidden="true" />,
         shortcut: 'G S',
         action: () => router.push('/settings'),
       },
       {
         id: 'act-create-room',
         category: 'Actions',
-        title: 'Create a New Study Room',
-        subtitle: 'Configure Pomodoro intervals and private access',
-        icon: <Plus className="w-4 h-4 text-emerald-400" />,
+        title: 'New study room',
+        subtitle: 'Configure Pomodoro intervals and access',
+        icon: <Plus className="w-4 h-4" aria-hidden="true" />,
         shortcut: 'C R',
         action: () => router.push('/rooms/create'),
       },
+    ];
+
+    const guestCommands: CommandItem[] = [
+      {
+        id: 'nav-home',
+        category: 'Navigation',
+        title: 'Home',
+        subtitle: 'Return to the StudyFlow overview page',
+        icon: <Home className="w-4 h-4" aria-hidden="true" />,
+        shortcut: 'G H',
+        action: () => router.push('/'),
+      },
+      {
+        id: 'nav-login',
+        category: 'Navigation',
+        title: 'Sign in',
+        subtitle: 'Access your study rooms, timers, and tasks',
+        icon: <LogIn className="w-4 h-4" aria-hidden="true" />,
+        shortcut: 'G L',
+        action: () => router.push('/login'),
+      },
+      {
+        id: 'nav-register',
+        category: 'Navigation',
+        title: 'Create account',
+        subtitle: 'Start tracking synchronized study sessions',
+        icon: <UserPlus className="w-4 h-4" aria-hidden="true" />,
+        shortcut: 'G C',
+        action: () => router.push('/register'),
+      },
+    ];
+
+    const sharedCommands: CommandItem[] = [
       {
         id: 'act-toggle-theme',
         category: 'Actions',
-        title: `Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`,
-        subtitle: 'Toggle between Midnight Navy and Ice-Blue theme',
-        icon: theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-400" />,
+        title: `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`,
+        subtitle: 'Toggle between dark graphite and light paper',
+        icon:
+          theme === 'dark' ? (
+            <Sun className="w-4 h-4" aria-hidden="true" />
+          ) : (
+            <Moon className="w-4 h-4" aria-hidden="true" />
+          ),
         shortcut: 'T',
         action: () => toggleTheme(),
       },
       {
         id: 'act-confetti',
         category: 'Tools',
-        title: 'Celebrate with Confetti Burst',
-        subtitle: 'Sparkling particle animation reward',
-        icon: <Sparkles className="w-4 h-4 text-amber-400" />,
+        title: 'Trigger confetti burst',
+        subtitle: 'Play a brief particle celebration',
+        icon: <Sparkles className="w-4 h-4" aria-hidden="true" />,
         action: () => triggerConfetti({ particleCount: 100 }),
       },
-    ],
-    [router, theme, toggleTheme]
-  );
+    ];
+
+    return isLoggedIn
+      ? [...authCommands, ...sharedCommands]
+      : [...guestCommands, ...sharedCommands];
+  }, [isLoggedIn, router, theme, toggleTheme]);
 
   const filteredCommands = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -163,12 +217,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     );
   }, [commands, search]);
 
-  // Instant zero-delay focus on open
+  // Keep selectedIndex within bounds when filtered list changes
+  useEffect(() => {
+    if (selectedIndex >= filteredCommands.length) {
+      setSelectedIndex(0);
+    }
+  }, [filteredCommands.length, selectedIndex]);
+
+  // Immediate focus on open
   useEffect(() => {
     if (isOpen) {
       setSearch('');
       setSelectedIndex(0);
-      // Synchronous immediate microtask focus with fallback to rAF
       requestAnimationFrame(() => {
         if (inputRef.current) {
           inputRef.current.focus();
@@ -195,10 +255,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         onClose();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setSelectedIndex((prev) => (prev < filteredCommands.length - 1 ? prev + 1 : 0));
+        setSelectedIndex((prev) =>
+          filteredCommands.length === 0 ? 0 : prev < filteredCommands.length - 1 ? prev + 1 : 0
+        );
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : filteredCommands.length - 1));
+        setSelectedIndex((prev) =>
+          filteredCommands.length === 0 ? 0 : prev > 0 ? prev - 1 : filteredCommands.length - 1
+        );
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (filteredCommands[selectedIndex]) {
@@ -217,38 +281,40 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Command Palette"
+      aria-label="Command palette"
       aria-hidden={!isOpen}
       className={cn(
-        'fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-20 px-4 transition-all duration-100 ease-out',
+        'fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 transition-opacity duration-150 ease-out motion-reduce:transition-none',
         isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       )}
     >
-      {/* High-speed hardware-accelerated Backdrop without GPU filter blur lag */}
+      {/* Flat dark backdrop */}
       <div
         onClick={onClose}
-        className={cn(
-          'fixed inset-0 bg-black/60 transition-opacity duration-100 ease-out',
-          isOpen ? 'opacity-100' : 'opacity-0'
-        )}
+        className="fixed inset-0 bg-black/55"
+        aria-hidden="true"
       />
 
-      {/* Palette Dialog Box: Snappy 100ms scale/translate */}
+      {/* Console dialog */}
       <div
         className={cn(
-          'relative w-full max-w-xl card-elevated p-0 overflow-hidden shadow-2xl z-10 border-accent/30 transition-all duration-100 ease-out transform-gpu',
+          'relative w-full max-w-lg bg-surface border border-border-strong rounded-[10px] overflow-hidden z-10 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
           isOpen
-            ? 'scale-100 opacity-100 translate-y-0'
-            : 'scale-[0.98] opacity-0 -translate-y-2'
+            ? 'opacity-100 translate-y-0'
+            : 'opacity-0 -translate-y-1.5'
         )}
       >
-        {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border bg-surface-elevated/70">
-          <Search className="w-5 h-5 text-accent shrink-0" />
+        {/* Search input bar */}
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-surface focus-within:border-accent transition-colors duration-150">
+          <Search className="w-4 h-4 text-foreground-muted shrink-0" aria-hidden="true" />
           <input
             ref={inputRef}
             type="text"
-            placeholder="Type a command or search (e.g. rooms, tasks, theme)..."
+            placeholder={
+              isLoggedIn
+                ? 'Search rooms, tasks, or commands…'
+                : 'Search navigation or actions…'
+            }
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -257,7 +323,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            className="w-full bg-transparent text-sm text-foreground placeholder:text-foreground-muted focus:outline-hidden"
+            className="w-full bg-transparent text-sm text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:outline-none"
           />
           {search ? (
             <button
@@ -266,24 +332,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
                 setSelectedIndex(0);
                 inputRef.current?.focus();
               }}
-              className="text-foreground-muted hover:text-foreground p-1 rounded-sm cursor-pointer"
+              className="text-foreground-muted hover:text-foreground p-1 rounded-[4px] transition-colors duration-150 cursor-pointer"
               type="button"
-              title="Clear search"
+              aria-label="Clear search"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           ) : (
-            <kbd className="hidden sm:inline-block px-2 py-0.5 text-[10px] font-mono text-foreground-muted bg-surface-subtle border border-border rounded-md select-none">
-              ESC
+            <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-xs font-measured text-foreground-muted bg-surface-subtle border border-border rounded-[4px] select-none leading-none">
+              Esc
             </kbd>
           )}
         </div>
 
-        {/* Results List */}
-        <div className="max-h-80 overflow-y-auto p-2 space-y-1 overscroll-contain">
+        {/* Results list */}
+        <div className="max-h-80 overflow-y-auto py-1.5 overscroll-contain">
           {filteredCommands.length === 0 ? (
-            <div className="text-center py-10 text-xs text-foreground-muted">
-              No matching commands or destinations found.
+            <div className="text-center py-10 px-4 text-sm text-foreground-muted">
+              No matching commands found.
             </div>
           ) : (
             filteredCommands.map((command, idx) => {
@@ -297,48 +363,56 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
                   }}
                   type="button"
                   className={cn(
-                    'w-full flex items-center justify-between p-3 rounded-xl text-left transition-colors duration-75 cursor-pointer select-none',
+                    'w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left transition-[background-color,color] duration-100 cursor-pointer select-none relative',
                     isSelected
-                      ? 'bg-accent/15 border border-accent/40 text-foreground'
-                      : 'hover:bg-surface-subtle text-foreground-secondary hover:text-foreground border border-transparent'
+                      ? 'bg-surface-elevated text-foreground'
+                      : 'text-foreground-secondary hover:text-foreground hover:bg-surface-elevated/60'
                   )}
                 >
+                  {isSelected && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-1.5 bottom-1.5 w-0.5 bg-accent"
+                    />
+                  )}
+
                   <div className="flex items-center gap-3 min-w-0">
-                    <div
+                    <span
                       className={cn(
-                        'w-8 h-8 rounded-lg flex items-center justify-center border shrink-0 transition-colors duration-75',
-                        isSelected
-                          ? 'bg-accent/25 border-accent text-accent'
-                          : 'bg-surface-subtle border-border'
+                        'shrink-0 transition-colors duration-100',
+                        isSelected ? 'text-accent' : 'text-foreground-muted'
                       )}
                     >
                       {command.icon}
-                    </div>
+                    </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold truncate">{command.title}</span>
-                        <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 rounded-xs bg-surface-subtle border border-border text-foreground-muted">
+                      <div className="flex items-baseline gap-2 min-w-0">
+                        <span className="text-sm font-medium truncate leading-[1.3]">
+                          {command.title}
+                        </span>
+                        <span className="text-xs text-foreground-muted shrink-0">
                           {command.category}
                         </span>
                       </div>
                       {command.subtitle && (
-                        <p className="text-[11px] text-foreground-muted truncate mt-0.5">
+                        <p className="text-xs text-foreground-muted truncate mt-0.5 leading-[1.35]">
                           {command.subtitle}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 ml-3">
+                  <div className="flex items-center gap-2 shrink-0">
                     {command.shortcut && (
-                      <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono text-foreground-muted bg-surface-subtle border border-border rounded-md">
+                      <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-xs font-measured text-foreground-muted bg-surface-subtle border border-border rounded-[4px] leading-none">
                         {command.shortcut}
                       </kbd>
                     )}
                     <ArrowRight
+                      aria-hidden="true"
                       className={cn(
-                        'w-3.5 h-3.5 transition-transform duration-75',
-                        isSelected ? 'text-accent translate-x-0.5' : 'text-transparent'
+                        'w-3.5 h-3.5 shrink-0 transition-opacity duration-100',
+                        isSelected ? 'text-accent opacity-100' : 'opacity-0'
                       )}
                     />
                   </div>
@@ -348,24 +422,26 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
           )}
         </div>
 
-        {/* Footer Shortcut Hints */}
-        <div className="px-4 py-2.5 bg-surface-subtle/80 border-t border-border flex items-center justify-between text-[11px] text-foreground-muted select-none">
+        {/* Footer keyboard hints */}
+        <div className="px-4 py-2.5 bg-surface-subtle border-t border-border-subtle flex items-center justify-between text-xs text-foreground-muted select-none">
           <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded-sm bg-surface border border-border font-mono text-[10px]">↑↓</kbd>{' '}
-              Navigate
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded-[4px] bg-surface border border-border font-measured text-xs leading-none">
+                ↑↓
+              </kbd>
+              <span>Navigate</span>
             </span>
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded-sm bg-surface border border-border font-mono text-[10px]">↵</kbd>{' '}
-              Select
-            </span>
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded-sm bg-surface border border-border font-mono text-[10px]">ESC</kbd>{' '}
-              Close
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded-[4px] bg-surface border border-border font-measured text-xs leading-none">
+                ↵
+              </kbd>
+              <span>Select</span>
             </span>
           </div>
 
-          <span className="font-mono text-accent text-[10px]">StudyFlow Quick Command</span>
+          <span className="text-xs text-foreground-muted">
+            {isLoggedIn ? 'Workspace' : 'Public'}
+          </span>
         </div>
       </div>
     </div>,

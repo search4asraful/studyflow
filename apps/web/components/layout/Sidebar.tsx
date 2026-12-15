@@ -52,71 +52,74 @@ export const Sidebar: React.FC = () => {
   }, [router]);
 
   return (
-    <aside className="w-64 border-r border-border bg-surface/95 backdrop-blur-md hidden md:flex flex-col justify-between p-4 fixed top-16 left-0 bottom-0 z-30 transition-colors duration-200 overflow-y-auto">
-      <div className="space-y-4">
-        {/* Navigation Section */}
-        <div>
-          <span className="text-xs font-medium text-foreground-muted px-3 mb-2 block">
-            Navigation
-          </span>
+    <aside
+      aria-label="Workspace navigation"
+      className="w-56 border-r border-border bg-canvas hidden md:flex flex-col justify-between px-3 py-5 fixed top-16 left-0 bottom-0 z-30 transition-[background-color,border-color] duration-150 overflow-y-auto"
+    >
+      <nav className="space-y-1">
+        <p className="text-xs text-foreground-muted px-3 pb-2">
+          Workspace
+        </p>
 
-          <div className="space-y-1">
-            {links.map((link) => {
-              const Icon = link.icon;
-              const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
+        {links.map((link) => {
+          const Icon = link.icon;
+          const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
 
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onMouseEnter={() => handlePrefetch(link.href)}
-                  onTouchStart={() => handlePrefetch(link.href)}
-                  className={cn(
-                    'flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-[background-color,border-color,color] duration-150 group relative',
-                    isActive
-                      ? 'bg-accent-muted text-accent font-semibold border border-accent/30'
-                      : 'text-foreground-secondary hover:text-foreground hover:bg-surface-subtle border border-transparent'
-                  )}
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon
-                      className={cn(
-                        'w-4 h-4 transition-colors',
-                        isActive ? 'text-accent' : 'text-foreground-muted'
-                      )}
-                    />
-                    <span>{link.label}</span>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              onMouseEnter={() => handlePrefetch(link.href)}
+              onTouchStart={() => handlePrefetch(link.href)}
+              aria-current={isActive ? 'page' : undefined}
+              className={cn(
+                'flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium transition-[background-color,color] duration-150 group relative min-h-[38px]',
+                isActive
+                  ? 'bg-surface text-foreground'
+                  : 'text-foreground-secondary hover:text-foreground hover:bg-surface/70'
+              )}
+            >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-accent"
+                />
+              )}
+              <Icon
+                aria-hidden="true"
+                className={cn(
+                  'w-4 h-4 shrink-0 transition-colors duration-150',
+                  isActive ? 'text-accent' : 'text-foreground-muted group-hover:text-foreground-secondary'
+                )}
+              />
+              <span className="leading-[1.3]">{link.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Bottom section: Primary room action, quiet sign out, telemetry strip */}
+      <div className="space-y-3 pt-4 border-t border-border-subtle">
+        <div className="space-y-1">
+          <Link
+            href="/rooms/create"
+            className="w-full h-9 flex items-center justify-center gap-2 px-3 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-contrast text-sm font-medium border border-accent transition-[background-color,transform] duration-150 active:translate-y-px"
+          >
+            <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>New room</span>
+          </Link>
+
+          <button
+            onClick={() => logout()}
+            className="w-full h-9 flex items-center gap-2.5 px-3 rounded-[6px] text-sm font-medium text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 bg-rose-500/5 hover:bg-rose-500/12 border border-rose-500/20 hover:border-rose-500/35 transition-[background-color,border-color,color] duration-150 cursor-pointer"
+            title="Sign out of StudyFlow"
+            type="button"
+          >
+            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Sign out</span>
+          </button>
         </div>
-      </div>
 
-      {/* Bottom Section: Activity Status & Sign Out */}
-      <div className="space-y-3 pt-3">
-        {/* Quick Room Action */}
-        <Link
-          href="/rooms/create"
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-accent hover:bg-accent-hover text-accent-contrast text-sm font-semibold shadow-sm shadow-accent/20 transition-[background-color,box-shadow,transform] duration-150 group active:scale-[0.98]"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Room</span>
-        </Link>
-
-        {/* Sign Out Button */}
-        <button
-          onClick={() => logout()}
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-medium text-red-600 hover:text-red-700 dark:text-red-300 dark:hover:text-red-200 hover:bg-red-500/10 border border-red-500/25 hover:border-red-500/40 transition-[background-color,border-color,color] duration-150 cursor-pointer"
-          title="Sign out of StudyFlow"
-          type="button"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>Sign Out</span>
-        </button>
-
-        {/* Dynamic Online Activity & Peer Reachability Card */}
         <OnlineActivityStatus />
       </div>
     </aside>

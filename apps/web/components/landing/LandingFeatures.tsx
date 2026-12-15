@@ -1,143 +1,102 @@
 'use client';
 
-import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
 import {
-    Command,
-    LayoutGrid,
-    LineChart,
-    Radio,
-    Timer,
-    Users2
+  Command,
+  LayoutGrid,
+  LineChart,
+  Radio,
+  Timer,
+  Users2,
 } from 'lucide-react';
-import React, { useRef } from 'react';
+import React from 'react';
 
 export const LandingFeatures: React.FC = () => {
-  const containerRef = useRef<HTMLDivElement>(null);
-
   const features = [
     {
       icon: Timer,
-      title: 'Authoritative Synchronized Pomodoro',
+      title: 'Authoritative synchronized Pomodoro',
       badge: 'Zero drift',
       description:
-        'The backend server acts as the single authoritative source of truth. Survives client reloads, disconnections, and process interruptions without losing a single second.',
+        'The backend server acts as the single authoritative clock. Survives reloads and disconnections without losing a second.',
     },
     {
       icon: Radio,
-      title: 'Ephemeral Socket-Only Live Chat',
+      title: 'Ephemeral socket-only live chat',
       badge: 'Meeting style',
       description:
-        'Real-time meeting chat and live room activities are broadcast instantly over WebSockets. Clean in-memory session management with zero persistent database clutter.',
+        'Room chat and live activity broadcast over WebSockets with in-memory session handling and zero database clutter.',
     },
     {
       icon: LayoutGrid,
-      title: 'Collaborative Kanban Task Workspace',
+      title: 'Collaborative Kanban workspace',
       badge: 'Real-time sync',
       description:
-        'Backlog, To Do, In Progress, and Completed columns. Tasks update across all connected teammates simultaneously with instant drag-and-drop feedback.',
+        'Backlog, To do, In progress, and Completed columns stay synchronized across every connected teammate.',
     },
     {
       icon: Users2,
-      title: 'Live Concurrency & Heartbeat Presence',
+      title: 'Live concurrency and presence',
       badge: 'Active roster',
       description:
-        'Role-based permissions (Owner, Moderator, Member), heartbeat-driven active participant tracking, and synchronized room entrance and exit notices.',
+        'Role-based permissions for Owner, Moderator, and Member with heartbeat-driven active participant tracking.',
     },
     {
       icon: LineChart,
-      title: 'Productivity Analytics & Habit Streaks',
+      title: 'Productivity analytics and streaks',
       badge: 'True metrics',
       description:
-        'True daily study streaks, focus duration distributions, and weekly trend graphs computed directly from completed focus sessions.',
+        'Daily study streaks, focus duration distributions, and weekly trends computed from completed sessions.',
     },
     {
       icon: Command,
-      title: 'Spotlight Quick Command Palette',
-      badge: '⌘K hotkey',
+      title: 'Spotlight command palette',
+      badge: '⌘K shortcut',
       description:
-        'Search study rooms, trigger timer controls, jump to tasks, and toggle themes in milliseconds with full keyboard accessibility.',
+        'Jump to study rooms, trigger timer actions, open tasks, and switch themes directly from the keyboard.',
     },
   ];
-
-  useGSAP(
-    () => {
-      if (!containerRef.current) return;
-      if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        return;
-      }
-
-      const cards = containerRef.current.querySelectorAll('.feature-card');
-
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              gsap.fromTo(
-                cards,
-                { y: 35, opacity: 0 },
-                {
-                  y: 0,
-                  opacity: 1,
-                  duration: 0.6,
-                  stagger: 0.08,
-                  ease: 'power2.out',
-                }
-              );
-              observer.disconnect();
-            }
-          });
-        },
-        { threshold: 0.15 }
-      );
-
-      observer.observe(containerRef.current);
-
-      return () => observer.disconnect();
-    },
-    { dependencies: [] }
-  );
 
   return (
     <section
       id="features"
-      ref={containerRef}
-      className="py-20 sm:py-24 border-t border-border-subtle bg-canvas transition-colors duration-200 relative overflow-x-clip"
+      className="py-20 sm:py-24 border-b border-border bg-canvas"
     >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 relative z-10">
-        <div className="max-w-2xl mb-14">
-          <h2 className="text-[clamp(1.875rem,3vw+0.75rem,2.75rem)] font-bold tracking-[-0.02em] leading-[1.12] text-foreground">
-            Not just another timer. A shared digital workspace.
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
+        <div className="max-w-2xl mb-12">
+          <h2 className="text-[clamp(1.75rem,2.8vw+0.5rem,2.5rem)] font-medium tracking-[-0.025em] leading-[1.1] text-foreground">
+            Not just another timer. A shared study instrument.
           </h2>
-          <p className="text-base text-foreground-secondary mt-4 leading-relaxed font-normal max-w-xl">
-            Built with resilient distributed state management, authoritative WebSockets,
-            and privacy-first ephemeral meeting communication.
+          <p className="text-base text-foreground-secondary mt-4 leading-[1.55] max-w-[54ch]">
+            Built with resilient server state, authoritative WebSockets, and ephemeral meeting communication.
           </p>
         </div>
 
-        {/* Feature Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {/* Single-surface hairline seam grid (Console pattern: 1px rules cut from one panel) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 seam-grid">
           {features.map((feature, idx) => {
             const Icon = feature.icon;
             return (
               <div
                 key={idx}
-                className="feature-card card-interactive p-6 flex flex-col justify-between group hover:border-accent/50 rounded-2xl bg-surface/90 relative"
+                className="bg-surface hover:bg-surface-elevated p-6 sm:p-7 flex flex-col justify-between transition-colors duration-150 min-w-0"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-3 mb-5">
-                    <div className="w-10 h-10 rounded-xl bg-surface-elevated border border-border flex items-center justify-center text-accent group-hover:bg-accent-muted group-hover:border-accent/40 transition-colors duration-150">
-                      <Icon className="w-5 h-5" />
+                  <div className="flex items-center justify-between gap-3 mb-6">
+                    <Icon className="w-5 h-5 text-cool shrink-0" aria-hidden="true" />
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-xs font-medium text-foreground-muted">
+                        {feature.badge}
+                      </span>
+                      <span className="font-measured text-xs text-cool">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
                     </div>
-                    <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-surface-elevated text-foreground-secondary border border-border">
-                      {feature.badge}
-                    </span>
                   </div>
 
-                  <h3 className="text-base sm:text-[17px] font-semibold text-foreground tracking-[-0.01em] group-hover:text-accent transition-colors leading-snug">
+                  <h3 className="text-base font-medium text-foreground tracking-[-0.015em] leading-snug">
                     {feature.title}
                   </h3>
-                  <p className="text-sm text-foreground-secondary mt-2.5 leading-relaxed font-normal">
+                  <p className="text-sm text-foreground-secondary mt-2.5 leading-[1.55]">
                     {feature.description}
                   </p>
                 </div>

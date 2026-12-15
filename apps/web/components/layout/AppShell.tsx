@@ -33,16 +33,13 @@ export const AppShell: React.FC<AppShellProps> = ({ children, fullWidth = false 
     }
   }, [mounted, isInitialized, isLoading, user, router]);
 
-  // Show loading spinner while mounting (SSR match) or verifying auth when user is not cached
+  // Show calm loading state while mounting (SSR match) or verifying auth when user is not cached
   if (!mounted || (!user && (isLoading || !isInitialized))) {
     return (
       <div className="min-h-screen bg-canvas flex flex-col items-center justify-center gap-3">
-        <div className="relative">
-          <Loader2 className="w-10 h-10 text-accent animate-spin" />
-          <div className="absolute inset-0 w-10 h-10 rounded-full blur-md bg-accent/30 animate-pulse pointer-events-none" />
-        </div>
-        <p className="text-xs font-mono text-foreground-muted tracking-wider">
-          Connecting to StudyFlow...
+        <Loader2 className="w-5 h-5 text-accent animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        <p className="text-sm text-foreground-secondary">
+          Connecting to StudyFlow…
         </p>
       </div>
     );
@@ -55,19 +52,19 @@ export const AppShell: React.FC<AppShellProps> = ({ children, fullWidth = false 
   return (
     <div
       className={cn(
-        'min-h-screen bg-canvas text-foreground flex flex-col transition-colors duration-200',
+        'min-h-screen bg-canvas text-foreground flex flex-col transition-colors duration-150',
         fullWidth && 'h-screen overflow-hidden'
       )}
     >
       <Navbar variant="admin" />
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <Sidebar />
-        <div className="flex-1 md:pl-64 flex flex-col min-w-0 min-h-0 overflow-hidden">
+        <div className="flex-1 md:pl-56 flex flex-col min-w-0 min-h-0 overflow-hidden">
           <main
             className={
               fullWidth
                 ? 'flex-1 p-0 sm:p-2 md:p-3 w-full flex flex-col min-h-0 overflow-hidden'
-                : 'flex-1 p-4 sm:p-6 md:p-8 pb-20 md:pb-8 max-w-7xl mx-auto w-full overflow-x-hidden'
+                : 'flex-1 px-4 sm:px-6 lg:px-10 py-6 sm:py-8 pb-24 md:pb-12 max-w-6xl mx-auto w-full overflow-x-clip'
             }
           >
             {children}

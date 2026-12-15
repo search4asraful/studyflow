@@ -1,20 +1,22 @@
 import type { Metadata } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { Atkinson_Hyperlegible_Mono, Host_Grotesk } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'sonner';
 import { SingleTabGuard } from '../components/layout/SingleTabGuard';
 
-const inter = Inter({
+const hostGrotesk = Host_Grotesk({
   subsets: ['latin'],
+  weight: ['400', '500', '600'],
   display: 'swap',
-  variable: '--font-inter',
+  variable: '--font-host-grotesk',
   adjustFontFallback: true,
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const atkinsonMono = Atkinson_Hyperlegible_Mono({
   subsets: ['latin'],
+  weight: ['400', '500'],
   display: 'swap',
-  variable: '--font-mono',
+  variable: '--font-atkinson-mono',
   adjustFontFallback: true,
 });
 
@@ -22,11 +24,6 @@ export const metadata: Metadata = {
   title: 'StudyFlow — Collaborative Digital Study Environment',
   description:
     'Real-time collaborative study platform with authoritative synchronized Pomodoro timers, shared task boards, and productivity analytics.',
-  icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon.ico',
-    apple: '/studyflow.png',
-  },
 };
 
 export default function RootLayout({
@@ -37,7 +34,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark ${inter.variable} ${jetbrainsMono.variable}`}
+      className={`dark ${hostGrotesk.variable} ${atkinsonMono.variable}`}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >

@@ -9,7 +9,6 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
-  Filter,
   GripVertical,
   Loader2,
   Pencil,
@@ -205,7 +204,6 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
-  const progressPercentTextRef = useRef<HTMLSpanElement>(null);
 
   // Filter tasks
   const filteredTasks = useMemo(() => {
@@ -226,15 +224,6 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
   const totalTasksCount = localTasks.length;
   const completedTasksCount = localTasks.filter((t) => t.status === 'COMPLETED').length;
   const progressPercent = totalTasksCount > 0 ? Math.round((completedTasksCount / totalTasksCount) * 100) : 0;
-
-  const statusCounts = useMemo(() => {
-    return {
-      BACKLOG: localTasks.filter((t) => t.status === 'BACKLOG').length,
-      TODO: localTasks.filter((t) => t.status === 'TODO').length,
-      IN_PROGRESS: localTasks.filter((t) => t.status === 'IN_PROGRESS').length,
-      COMPLETED: localTasks.filter((t) => t.status === 'COMPLETED').length,
-    };
-  }, [localTasks]);
 
   // Tween progress bar with GSAP whenever progressPercent changes
   useGSAP(
@@ -441,7 +430,7 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
               placeholder="Filter tasks by title, description, or assignee..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-8 pl-8.5 pr-8 text-xs text-foreground placeholder:text-foreground-muted bg-surface-subtle hover:bg-surface-elevated/70 border border-border rounded-xl focus:border-accent focus:ring-1 focus:ring-accent/30 focus:outline-hidden transition-all shadow-2xs"
+              className="w-full h-8 pl-8.5 pr-8 text-xs text-foreground placeholder:text-foreground-muted bg-surface-subtle hover:bg-surface-elevated/70 border border-border rounded-xl focus:border-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-focus transition-[border-color,background-color] duration-150 shadow-2xs"
             />
             {searchQuery && (
               <button

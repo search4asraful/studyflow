@@ -1,48 +1,42 @@
 'use client';
 
-import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
 import {
-    Activity,
-    ArrowRight,
-    CheckCircle2,
-    Clock,
-    Layers,
-    Pause,
-    Play,
-    Radio,
-    RotateCcw,
-    ShieldCheck,
-    Sparkles,
-    Volume2,
-    Zap,
+  ArrowRight,
+  Check,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
 } from 'lucide-react';
 import Link from 'next/link';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { playTaskCompletionSound } from '../../lib/audio';
 import { triggerConfetti } from '../../lib/confetti';
 import { cn } from '../../lib/utils';
 import { useAuthStore } from '../../stores/authStore';
 import { Button } from '../ui/Button';
+import { HeroAmbientCanvas } from './HeroAmbientCanvas';
 
 export const LandingHero: React.FC = () => {
-  const containerRef = useRef<HTMLDivElement>(null);
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isUserLoggedIn = Boolean(user) || isAuthenticated;
 
-  // Interactive Live Pomodoro Simulator
-  const [simSeconds, setSimSeconds] = useState(1500); // 25:00
+  // Interactive Live Pomodoro Simulator (client preview)
+  const [simSeconds, setSimSeconds] = useState(1500);
   const [simRunning, setSimRunning] = useState(false);
   const [simPhase, setSimPhase] = useState<'FOCUS' | 'SHORT_BREAK'>('FOCUS');
   const [simTasks, setSimTasks] = useState([
     { id: 1, text: 'Authoritative WebSocket Pomodoro synchronization', completed: true },
-    { id: 2, text: 'Ephemeral socket-only live chat & room activity', completed: true },
-    { id: 3, text: 'Distributed concurrency & presence heartbeat', completed: false },
+    { id: 2, text: 'Ephemeral socket-only live chat and room activity', completed: true },
+    { id: 3, text: 'Distributed concurrency and presence heartbeat', completed: false },
   ]);
 
+  const totalPhaseSeconds = simPhase === 'FOCUS' ? 1500 : 300;
+  const completedCount = simTasks.filter((t) => t.completed).length;
+
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: NodeJS.Timeout | undefined;
     if (simRunning && simSeconds > 0) {
       interval = setInterval(() => {
         setSimSeconds((s) => s - 1);
@@ -51,7 +45,9 @@ export const LandingHero: React.FC = () => {
       setSimRunning(false);
       triggerConfetti();
     }
-    return () => clearInterval(interval);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [simRunning, simSeconds]);
 
   const toggleTask = (id: number) => {
@@ -61,7 +57,7 @@ export const LandingHero: React.FC = () => {
           const next = !t.completed;
           if (next) {
             triggerConfetti({ particleCount: 35 });
-            playTaskCompletionSound();
+            playTaskCompletionSound(undefined, true);
           }
           return { ...t, completed: next };
         }
@@ -82,293 +78,225 @@ export const LandingHero: React.FC = () => {
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  // GSAP Choreographed Master Entrance Animation
-  useGSAP(
-    () => {
-      if (!containerRef.current) return;
-      if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        return;
-      }
-
-      const el = containerRef.current;
-      const badge = el.querySelector('.hero-badge');
-      const titleLines = el.querySelectorAll('.hero-title-line');
-      const subtext = el.querySelector('.hero-subtext');
-      const ctas = el.querySelector('.hero-cta');
-      const featurePills = el.querySelector('.hero-feature-pills');
-      const previewCard = el.querySelector('.hero-preview-card');
-
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-
-      if (badge) {
-        tl.fromTo(
-          badge,
-          { y: -16, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.45 }
-        );
-      }
-
-      tl.fromTo(
-          titleLines,
-          { y: 36, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.7, stagger: 0.1 }
-        )
-        .fromTo(
-          subtext,
-          { y: 20, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.6 },
-          '-=0.4'
-        )
-        .fromTo(
-          ctas,
-          { y: 15, opacity: 0, scale: 0.96 },
-          { y: 0, opacity: 1, scale: 1, duration: 0.5 },
-          '-=0.3'
-        )
-        .fromTo(
-          featurePills,
-          { opacity: 0, y: 10 },
-          { opacity: 1, y: 0, duration: 0.4 },
-          '-=0.2'
-        )
-        .fromTo(
-          previewCard,
-          { y: 60, opacity: 0, scale: 0.95 },
-          { y: 0, opacity: 1, scale: 1, duration: 0.9, ease: 'power2.out' },
-          '-=0.3'
-        );
-    },
-    { dependencies: [] }
-  );
-
   return (
-    <section
-      ref={containerRef}
-      className="relative pt-10 pb-16 md:pt-16 md:pb-24 overflow-x-clip selection:bg-accent selection:text-accent-contrast"
-    >
-      {/* Subtle Ambient Accent Glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] sm:w-[820px] h-[420px] bg-accent/12 rounded-full blur-[140px] pointer-events-none" />
+    <section className="relative min-h-[calc(100svh-4rem)] flex flex-col justify-center py-10 sm:py-14 overflow-hidden border-b border-border bg-canvas">
+      <HeroAmbientCanvas active={simRunning} />
+      <div className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6">
+        {/* Clean Left-Aligned Editorial Header */}
+        <div className="max-w-2xl">
+          <h1 className="text-[clamp(2.35rem,4.5vw+0.4rem,3.75rem)] font-medium tracking-[-0.03em] text-foreground leading-[1.05]">
+            Make every study session count.
+          </h1>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 text-center relative z-10">
-        {/* Hero Title — single weight, single colour, tight display tracking */}
-        <h1 className="text-[clamp(2.5rem,5.2vw+0.75rem,4.5rem)] font-bold tracking-[-0.03em] text-foreground max-w-4xl mx-auto leading-[1.06]">
-          <span className="hero-title-line block">Make every study</span>
-          <span className="hero-title-line block">session count.</span>
-        </h1>
+          <p className="text-base sm:text-[17px] text-foreground-secondary mt-4 leading-[1.55] max-w-[52ch]">
+            Synchronized Pomodoro rooms, shared task boards, and live chat without clock drift.
+          </p>
 
-        {/* Hero Subtext — restrained measure (<= 60ch) */}
-        <p className="hero-subtext text-base sm:text-lg text-foreground-secondary max-w-xl mx-auto mt-5 leading-relaxed font-normal">
-          Synchronized Pomodoro timers, shared task boards, and live room chat built to keep study groups in step without clock drift.
-        </p>
-
-        {/* CTAs */}
-        <div className="hero-cta flex flex-col sm:flex-row items-center justify-center gap-3 mt-7">
-          <Link href={isUserLoggedIn ? '/dashboard' : '/register'}>
-            <Button
-              size="lg"
-              className="gap-2 px-7 py-3 text-sm sm:text-base font-semibold shadow-lg shadow-accent/20 hover:shadow-accent/35 active:scale-[0.98]"
-            >
-              {isUserLoggedIn ? 'Enter Dashboard Workspace' : 'Start Studying Free'}
-              <ArrowRight className="w-4 h-4" />
-            </Button>
-          </Link>
-          <a href="#features">
-            <Button
-              variant="outline"
-              size="lg"
-              className="px-6 py-3 text-sm sm:text-base text-foreground-secondary hover:text-foreground hover:bg-surface-elevated"
-            >
-              Explore Features
-            </Button>
-          </a>
+          <div className="flex flex-wrap items-center gap-3 mt-6">
+            <Link href={isUserLoggedIn ? '/dashboard' : '/register'}>
+              <Button
+                size="lg"
+                className="gap-2 px-5 py-2.5 text-sm font-medium rounded-[6px]"
+              >
+                {isUserLoggedIn ? 'Open workspace' : 'Start studying free'}
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+            <a href="#features">
+              <Button
+                variant="outline"
+                size="lg"
+                className="px-5 py-2.5 text-sm font-medium rounded-[6px]"
+              >
+                Explore features
+              </Button>
+            </a>
+          </div>
         </div>
 
-        {/* Calm capability list — no dots, no mono clutter */}
-        <div className="hero-feature-pills flex flex-wrap items-center justify-center gap-x-6 gap-y-2 mt-6 text-xs text-foreground-muted">
-          <span className="flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-accent" />
-            Authoritative server ticker
-          </span>
-          <span className="flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5 text-accent" />
-            Ephemeral socket stream
-          </span>
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-accent" />
-            Zero DB activity storage
-          </span>
-        </div>
-
-        {/* Interactive Product Showcase Card (Live Simulator) */}
-        <div className="hero-preview-card mt-10 max-w-4xl mx-auto card-glass p-5 sm:p-6 shadow-2xl relative border-border rounded-3xl bg-surface/95 backdrop-blur-2xl">
-          {/* Clean Top Bar (no fake OS window dots) */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border/70 mb-5 gap-3">
-            <div className="flex items-center gap-2.5 text-xs text-foreground-muted">
-              <Radio className="w-3.5 h-3.5 text-accent shrink-0" />
+        {/* Live Study Instrument Workbench */}
+        <div className="mt-10 sm:mt-12 border border-border rounded-[10px] bg-surface overflow-hidden">
+          {/* Status Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2.5 border-b border-border bg-surface-subtle text-xs">
+            <div className="flex items-center gap-2.5 text-foreground-muted">
               <span>Active room</span>
-              <span className="font-mono text-accent font-semibold bg-accent-muted px-2 py-0.5 rounded-md">
+              <span className="font-measured text-cool bg-cool-muted border border-cool-border px-2 py-0.5 rounded-[4px]">
                 SD3ASTRO
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="inline-flex items-center gap-1.5 text-xs text-foreground-secondary bg-surface-elevated border border-border px-2.5 py-1 rounded-full font-medium tabular-nums">
-                3 peers connected
-              </div>
+            <div className="flex items-center gap-4 text-foreground-muted">
+              <span className="hidden sm:inline">
+                Cycle <span className="font-measured text-foreground-secondary">1 / 4</span>
+              </span>
+              <span className="font-measured text-foreground-secondary">
+                3 connected
+              </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center text-left">
-            {/* Interactive Pomodoro Mini Display */}
-            <div className="md:col-span-5 flex flex-col items-center justify-center p-5 card-subtle rounded-2xl relative border-border/80 bg-surface-subtle/60">
-              <div className="flex items-center gap-1.5 mb-2">
-                <button
-                  type="button"
-                  onClick={() => handleSimPhaseChange('FOCUS')}
-                  className={cn(
-                    'text-xs font-medium px-3 py-1 rounded-lg border transition-[background-color,border-color,color] duration-150 cursor-pointer',
-                    simPhase === 'FOCUS'
-                      ? 'bg-accent text-accent-contrast border-accent shadow-xs'
-                      : 'text-foreground-secondary border-border hover:text-foreground hover:bg-surface-elevated'
-                  )}
-                >
-                  Focus (25m)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSimPhaseChange('SHORT_BREAK')}
-                  className={cn(
-                    'text-xs font-medium px-3 py-1 rounded-lg border transition-[background-color,border-color,color] duration-150 cursor-pointer',
-                    simPhase === 'SHORT_BREAK'
-                      ? 'bg-accent text-accent-contrast border-accent shadow-xs'
-                      : 'text-foreground-secondary border-border hover:text-foreground hover:bg-surface-elevated'
-                  )}
-                >
-                  Break (5m)
-                </button>
+          {/* Instrument Body */}
+          <div className="grid grid-cols-1 md:grid-cols-12">
+            {/* Timer Column */}
+            <div className="md:col-span-5 p-6 border-b md:border-b-0 md:border-r border-border flex flex-col justify-between gap-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSimPhaseChange('FOCUS')}
+                    className={cn(
+                      'text-xs font-medium px-3 py-1 rounded-[4px] border transition-[background-color,border-color,color] duration-150 cursor-pointer',
+                      simPhase === 'FOCUS'
+                        ? 'bg-cool-muted text-cool border-cool-border'
+                        : 'bg-surface-subtle text-foreground-muted border-border hover:text-foreground hover:border-border-strong'
+                    )}
+                  >
+                    Focus 25m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSimPhaseChange('SHORT_BREAK')}
+                    className={cn(
+                      'text-xs font-medium px-3 py-1 rounded-[4px] border transition-[background-color,border-color,color] duration-150 cursor-pointer',
+                      simPhase === 'SHORT_BREAK'
+                        ? 'bg-cool-muted text-cool border-cool-border'
+                        : 'bg-surface-subtle text-foreground-muted border-border hover:text-foreground hover:border-border-strong'
+                    )}
+                  >
+                    Break 5m
+                  </button>
+                </div>
               </div>
 
-              {/* Digital Timer Face */}
-              <div className="text-4xl sm:text-5xl font-mono font-bold text-foreground my-3 tracking-tight tabular-nums leading-none">
+              <div
+                className="font-measured text-5xl sm:text-6xl font-normal text-foreground tracking-[-0.04em] leading-none"
+                aria-live="off"
+              >
                 {formatSimTime(simSeconds)}
               </div>
 
-              {/* Interactive Controls */}
-              <div className="flex items-center gap-2 mt-2">
-                <Button
-                  size="sm"
-                  variant={simRunning ? 'secondary' : 'primary'}
-                  onClick={() => setSimRunning(!simRunning)}
-                  className="gap-1.5 text-xs px-4 rounded-xl shadow-xs font-semibold"
-                >
-                  {simRunning ? (
-                    <>
-                      <Pause className="w-3.5 h-3.5 fill-current" />
-                      Pause
-                    </>
-                  ) : (
-                    <>
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      Start Focus
-                    </>
-                  )}
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSimRunning(false);
-                    setSimSeconds(simPhase === 'FOCUS' ? 1500 : 300);
-                  }}
-                  className="p-2 rounded-lg text-foreground-muted hover:text-foreground hover:bg-surface-elevated transition-colors cursor-pointer"
-                  title="Reset timer"
-                  aria-label="Reset timer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTaskCompletionSound();
-                    triggerConfetti({ particleCount: 30 });
-                  }}
-                  className="p-2 rounded-lg text-foreground-muted hover:text-accent hover:bg-surface-elevated transition-colors cursor-pointer"
-                  title="Test notification chime"
-                  aria-label="Test notification chime"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant={simRunning ? 'secondary' : 'primary'}
+                    onClick={() => setSimRunning(!simRunning)}
+                    className="h-9 gap-1.5 px-4 rounded-[6px] text-xs font-medium"
+                  >
+                    {simRunning ? (
+                      <>
+                        <Pause className="w-3.5 h-3.5 fill-current" />
+                        Pause
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        Start focus
+                      </>
+                    )}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSimRunning(false);
+                      setSimSeconds(totalPhaseSeconds);
+                    }}
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-[6px] border border-border bg-surface-subtle text-foreground-secondary hover:text-foreground hover:border-border-strong transition-[border-color,color] duration-150 cursor-pointer"
+                    title="Reset timer"
+                    aria-label="Reset timer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playTaskCompletionSound(undefined, true);
+                      triggerConfetti({ particleCount: 30 });
+                    }}
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-[6px] border border-border bg-surface-subtle text-foreground-secondary hover:text-cool hover:border-cool-border transition-[border-color,color] duration-150 cursor-pointer"
+                    title="Test notification chime"
+                    aria-label="Test notification chime"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
 
-              <div className="flex items-center gap-2 text-xs text-foreground-muted mt-3 tabular-nums">
-                <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span>Cycle 1 of 4</span>
-                <span className="text-border" aria-hidden="true">/</span>
-                <span className="text-foreground-secondary">1s server heartbeat</span>
+                {/* Progress hairline (uses transform: scaleX) */}
+                <div>
+                  <div className="h-1 w-full bg-surface-subtle overflow-hidden rounded-[2px]">
+                    <div
+                      className="h-full w-full bg-cool origin-left transition-transform duration-300 ease-out"
+                      style={{
+                        transform: `scaleX(${Math.max(0, Math.min(1, simSeconds / totalPhaseSeconds))})`,
+                      }}
+                    />
+                  </div>
+                  <p className="text-xs text-foreground-muted mt-2">
+                    Authoritative 1s server heartbeat
+                  </p>
+                </div>
               </div>
             </div>
 
-            {/* Collaborative Tasks Interactive Demo */}
-            <div className="md:col-span-7 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-foreground flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-accent" />
-                  Live task board
+            {/* Shared Task Ledger */}
+            <div className="md:col-span-7 flex flex-col">
+              <div className="flex items-center justify-between px-5 py-3 border-b border-border-subtle bg-surface-subtle/50 text-xs">
+                <span className="font-medium text-foreground-secondary">
+                  Shared task list
                 </span>
-                <span className="text-xs text-accent font-medium px-2.5 py-0.5 rounded-full bg-accent-muted border border-accent/25 tabular-nums">
-                  {simTasks.filter((t) => t.completed).length}/{simTasks.length} completed
+                <span className="font-measured text-cool">
+                  {completedCount}/{simTasks.length} done
                 </span>
               </div>
 
-              <div className="space-y-2">
+              <ul className="divide-y divide-border-subtle">
                 {simTasks.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => toggleTask(t.id)}
-                    className={cn(
-                      'w-full text-left p-3 rounded-xl border flex items-center justify-between text-sm cursor-pointer transition-[background-color,border-color,opacity] duration-150',
-                      t.completed
-                        ? 'opacity-70 bg-surface-subtle/40 border-border-subtle'
-                        : 'bg-surface-subtle/90 border-border hover:border-accent/50'
-                    )}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 pr-3">
-                      <CheckCircle2
-                        className={cn(
-                          'w-4 h-4 shrink-0 transition-colors',
-                          t.completed ? 'text-accent' : 'text-foreground-muted'
-                        )}
-                      />
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() => toggleTask(t.id)}
+                      className="w-full text-left px-5 py-4 flex items-center justify-between gap-4 hover:bg-surface-elevated transition-colors duration-150 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={cn(
+                            'w-4 h-4 rounded-[4px] border inline-flex items-center justify-center shrink-0 transition-colors',
+                            t.completed
+                              ? 'bg-accent border-accent text-accent-contrast'
+                              : 'border-border-strong bg-surface-subtle'
+                          )}
+                          aria-hidden="true"
+                        >
+                          {t.completed && <Check className="w-3 h-3 stroke-[2.5]" />}
+                        </span>
+                        <span
+                          className={cn(
+                            'text-sm leading-snug',
+                            t.completed
+                              ? 'line-through text-foreground-muted'
+                              : 'text-foreground'
+                          )}
+                        >
+                          {t.text}
+                        </span>
+                      </div>
+
                       <span
                         className={cn(
-                          'truncate text-sm',
-                          t.completed
-                            ? 'line-through text-foreground-muted'
-                            : 'text-foreground font-medium'
+                          'text-xs font-medium shrink-0',
+                          t.completed ? 'text-foreground-muted' : 'text-accent'
                         )}
                       >
-                        {t.text}
+                        {t.completed ? 'Done' : 'Active'}
                       </span>
-                    </div>
-
-                    <span
-                      className={cn(
-                        'text-xs px-2 py-0.5 rounded-md shrink-0 font-medium',
-                        t.completed
-                          ? 'bg-surface-elevated text-foreground-secondary border border-border'
-                          : 'bg-accent-muted text-accent border border-accent/30'
-                      )}
-                    >
-                      {t.completed ? 'Done' : 'Active'}
-                    </span>
-                  </button>
+                    </button>
+                  </li>
                 ))}
-              </div>
+              </ul>
 
-              <p className="text-xs text-foreground-muted pt-1 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span>Interactive preview: select any task to toggle completion and chime.</span>
-              </p>
+              <div className="mt-auto px-5 py-3 border-t border-border-subtle text-xs text-foreground-muted">
+                Click any task to toggle completion and test the chime.
+              </div>
             </div>
           </div>
         </div>

@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppShell } from '../../components/layout/AppShell';
 import {
-  apiRequest,
   cachedApiRequest,
   subscribeToRevalidation,
 } from '../../lib/api';
@@ -17,8 +16,6 @@ import {
   CheckCircle2,
   Calendar,
   Loader2,
-  Sparkles,
-  TrendingUp,
   Award,
   Target,
 } from 'lucide-react';

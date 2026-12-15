@@ -46,8 +46,11 @@ export const MobileNav: React.FC = () => {
   }, [router]);
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface/90 backdrop-blur-xl border-t border-border px-3 py-2 shadow-2xl transition-colors duration-200">
-      <div className="flex items-center justify-around">
+    <nav
+      aria-label="Mobile navigation"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-canvas border-t border-border px-2 py-1.5 transition-[background-color,border-color] duration-150"
+    >
+      <div className="flex items-center justify-around gap-1">
         {links.map((link) => {
           const Icon = link.icon;
           const isActive = pathname === link.href || pathname.startsWith(`${link.href}/`);
@@ -58,22 +61,19 @@ export const MobileNav: React.FC = () => {
               href={link.href}
               onTouchStart={() => handlePrefetch(link.href)}
               onMouseEnter={() => handlePrefetch(link.href)}
+              aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-xs font-medium transition-colors duration-150',
+                'flex flex-col items-center justify-center min-h-[44px] min-w-[56px] px-2 py-1 rounded-[6px] text-xs font-medium transition-[background-color,color] duration-150',
                 isActive
-                  ? 'text-accent font-semibold'
+                  ? 'text-accent bg-surface'
                   : 'text-foreground-muted hover:text-foreground'
               )}
             >
-              <div
-                className={cn(
-                  'p-1.5 rounded-lg transition-[background-color,border-color] duration-150',
-                  isActive ? 'bg-accent-muted border border-accent/35' : 'bg-transparent border border-transparent'
-                )}
-              >
-                <Icon className={cn('w-4 h-4', isActive ? 'text-accent' : 'text-foreground-muted')} />
-              </div>
-              <span className="mt-1">{link.label}</span>
+              <Icon
+                aria-hidden="true"
+                className={cn('w-4 h-4 shrink-0', isActive ? 'text-accent' : 'text-foreground-muted')}
+              />
+              <span className="mt-1 leading-[1.2]">{link.label}</span>
             </Link>
           );
         })}

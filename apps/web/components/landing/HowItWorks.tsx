@@ -1,15 +1,12 @@
 'use client';
 
-import React, { useRef } from 'react';
-import { PlusCircle, PlayCircle, BarChart3, ArrowRight, Check } from 'lucide-react';
+import React from 'react';
+import { ArrowRight, Check } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '../ui/Button';
 import { useAuthStore } from '../../stores/authStore';
-import { useGSAP } from '@gsap/react';
-import gsap from 'gsap';
 
 export const HowItWorks: React.FC = () => {
-  const containerRef = useRef<HTMLDivElement>(null);
   const user = useAuthStore((s) => s.user);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isUserLoggedIn = Boolean(user) || isAuthenticated;
@@ -17,121 +14,90 @@ export const HowItWorks: React.FC = () => {
   const steps = [
     {
       step: '01',
-      title: 'Create or Join a Study Room',
+      title: 'Create or join a study room',
       description:
-        'Set up a public or private study room with customized Pomodoro durations (Focus, Short Break, Long Break) or join teammates with an 8-character invite code.',
-      icon: PlusCircle,
-      detail: 'Instant room generation with zero login friction',
+        'Configure Focus, Short Break, and Long Break durations or join teammates with an 8-character invite code.',
+      detail: 'Instant room code generation',
     },
     {
       step: '02',
-      title: 'Focus with Authoritative Timers',
+      title: 'Focus with authoritative timers',
       description:
-        'The host starts the countdown. Every connected participant sees the exact same remaining time, phase changes, and cycles without clock drift.',
-      icon: PlayCircle,
-      detail: 'Survives network drops & reloads with authoritative backend state',
+        'The host starts the countdown. Every connected participant sees the exact same phase and remaining seconds.',
+      detail: 'Survives reloads and reconnects',
     },
     {
       step: '03',
-      title: 'Collaborate & Track Progress',
+      title: 'Collaborate and track progress',
       description:
-        'Organize shared tasks on the collaborative board and chat live. As sessions complete, StudyFlow records your focused minutes and builds analytics.',
-      icon: BarChart3,
-      detail: 'Automatic study streak calculations & weekly focus breakdown',
+        'Move shared tasks across the board and chat live. Completed focus blocks record straight into your analytics.',
+      detail: 'Automatic streak calculation',
     },
   ];
-
-  useGSAP(
-    () => {
-      if (!containerRef.current) return;
-      if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        return;
-      }
-
-      const stepCards = containerRef.current.querySelectorAll('.step-card');
-      gsap.fromTo(
-        stepCards,
-        { y: 30, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.6,
-          stagger: 0.12,
-          ease: 'power2.out',
-        }
-      );
-    },
-    { dependencies: [] }
-  );
 
   return (
     <section
       id="how-it-works"
-      ref={containerRef}
-      className="py-20 sm:py-24 border-t border-border-subtle bg-canvas transition-colors duration-200 relative overflow-x-clip"
+      className="py-20 sm:py-24 bg-canvas"
     >
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 relative z-10">
-        <div className="max-w-2xl mb-14">
-          <h2 className="text-[clamp(1.875rem,3vw+0.75rem,2.75rem)] font-bold tracking-[-0.02em] leading-[1.12] text-foreground">
-            How StudyFlow Works
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">
+        <div className="max-w-2xl mb-12">
+          <h2 className="text-[clamp(1.75rem,2.8vw+0.5rem,2.5rem)] font-medium tracking-[-0.025em] leading-[1.1] text-foreground">
+            How StudyFlow works
           </h2>
-          <p className="text-base text-foreground-secondary mt-3 leading-relaxed font-normal">
-            Synchronized focus. Collaborative tasks. Zero distraction.
+          <p className="text-base text-foreground-secondary mt-3 leading-[1.55]">
+            Synchronized focus, shared tasks, and clear session records.
           </p>
         </div>
 
-        {/* 3 Step Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
-          {steps.map((item, idx) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={idx}
-                className="step-card card-interactive p-6 sm:p-7 relative flex flex-col justify-between group rounded-2xl bg-surface/90 border border-border hover:border-accent/50"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <span className="text-3xl font-mono font-bold text-accent/85 group-hover:text-accent transition-colors tabular-nums tracking-tight">
-                      {item.step}
-                    </span>
-                    <div className="w-10 h-10 rounded-xl bg-surface-elevated border border-border flex items-center justify-center text-foreground group-hover:border-accent/40 group-hover:text-accent transition-colors duration-150">
-                      <Icon className="w-5 h-5" />
-                    </div>
-                  </div>
-
-                  <h3 className="text-base sm:text-[17px] font-semibold text-foreground tracking-[-0.01em] mb-2.5 group-hover:text-accent transition-colors leading-snug">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-foreground-secondary leading-relaxed font-normal">
-                    {item.description}
-                  </p>
-                </div>
-
-                <div className="mt-6 pt-3.5 border-t border-border-subtle flex items-center gap-2 text-xs text-foreground-secondary font-medium">
-                  <Check className="w-3.5 h-3.5 text-accent shrink-0" />
-                  <span className="truncate">{item.detail}</span>
-                </div>
+        {/* Console Audit Trail — ruled ledger rows (no bottom border on last item) */}
+        <ol className="border-t border-border divide-y divide-border">
+          {steps.map((item) => (
+            <li
+              key={item.step}
+              className="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-8 py-7 sm:py-8 items-baseline hover:bg-surface/60 transition-colors duration-150 px-2 sm:px-4"
+            >
+              <div className="md:col-span-2">
+                <span className="font-measured text-2xl sm:text-3xl font-normal text-cool tracking-[-0.03em]">
+                  {item.step}
+                </span>
               </div>
-            );
-          })}
-        </div>
 
-        {/* Bottom Call to Action Card */}
-        <div className="mt-14 card-glass p-7 sm:p-10 rounded-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border-border bg-surface/95 shadow-xl">
-          <div className="text-left">
-            <h3 className="text-xl sm:text-2xl font-semibold text-foreground tracking-[-0.018em]">
-              Ready to elevate your study routine?
+              <div className="md:col-span-6 min-w-0">
+                <h3 className="text-lg font-medium text-foreground tracking-[-0.015em] leading-snug">
+                  {item.title}
+                </h3>
+                <p className="text-sm sm:text-[15px] text-foreground-secondary mt-2 leading-[1.55] max-w-[54ch]">
+                  {item.description}
+                </p>
+              </div>
+
+              <div className="md:col-span-4 md:text-right">
+                <span className="inline-flex items-center gap-2 text-xs font-medium text-foreground-secondary">
+                  <Check className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                  <span>{item.detail}</span>
+                </span>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        {/* Closing Action Band */}
+        <div className="mt-16 border border-border rounded-[10px] bg-surface p-7 sm:p-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="text-left min-w-0">
+            <h3 className="text-xl sm:text-2xl font-medium text-foreground tracking-[-0.02em]">
+              Ready to keep your group in sync?
             </h3>
-            <p className="text-sm text-foreground-secondary mt-1.5 max-w-lg leading-relaxed">
-              Join students and engineering teams staying focused and accountable with StudyFlow.
+            <p className="text-sm sm:text-base text-foreground-secondary mt-2 max-w-[52ch] leading-[1.55]">
+              Start a room and track focused study sessions with your team.
             </p>
           </div>
           <Link href={isUserLoggedIn ? '/dashboard' : '/register'} className="w-full sm:w-auto shrink-0">
             <Button
               size="lg"
-              className="w-full sm:w-auto gap-2 px-7 py-3 text-sm font-semibold shadow-md shadow-accent/20 active:scale-[0.98]"
+              className="w-full sm:w-auto gap-2 px-6 py-3 text-sm font-medium rounded-[6px]"
             >
-              <span>{isUserLoggedIn ? 'Enter Dashboard' : 'Create Free Account'}</span>
+              <span>{isUserLoggedIn ? 'Enter workspace' : 'Create free account'}</span>
               <ArrowRight className="w-4 h-4" />
             </Button>
           </Link>

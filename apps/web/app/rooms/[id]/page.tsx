@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { AppShell } from '../../../components/layout/AppShell';
 import { useRoomStore } from '../../../stores/roomStore';
@@ -30,16 +30,10 @@ import {
   Pause,
   SkipForward,
   Plus,
-  Sparkles,
   Target,
   User,
-  UserPlus,
   Pencil,
   Search,
-  Filter,
-  Users,
-  PanelRightClose,
-  PanelRightOpen,
   AlertCircle,
 } from 'lucide-react';
 import Link from 'next/link';

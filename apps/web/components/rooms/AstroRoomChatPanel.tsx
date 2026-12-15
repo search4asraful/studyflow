@@ -15,7 +15,6 @@ import {
   ChevronDown,
   UserCheck,
 } from 'lucide-react';
-import { Button } from '../ui/Button';
 import { useAuthStore } from '../../stores/authStore';
 import { RoomMember, RoomRole } from '@studyflow/shared';
 import gsap from 'gsap';

@@ -33,12 +33,9 @@ export const GuestGuard: React.FC<GuestGuardProps> = ({ children }) => {
   if (!mounted || user || isAuthenticated || (!isInitialized && isLoading)) {
     return (
       <div className="min-h-screen bg-canvas flex flex-col items-center justify-center gap-3">
-        <div className="relative">
-          <Loader2 className="w-10 h-10 text-accent animate-spin" />
-          <div className="absolute inset-0 w-10 h-10 rounded-full blur-md bg-accent/30 animate-pulse pointer-events-none" />
-        </div>
-        <p className="text-xs font-mono text-foreground-muted tracking-wider">
-          Connecting to StudyFlow...
+        <Loader2 className="w-5 h-5 text-accent animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        <p className="text-sm text-foreground-secondary">
+          Connecting to StudyFlow…
         </p>
       </div>
     );

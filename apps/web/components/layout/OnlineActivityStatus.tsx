@@ -2,15 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import {
-  Wifi,
-  WifiOff,
-  Activity,
-  Users,
-  RefreshCw,
-  Radio,
-  Sparkles,
-} from 'lucide-react';
+import { RefreshCw, WifiOff } from 'lucide-react';
 import { getSocket, measureSocketPing, reconnectSocket } from '../../lib/socket';
 import { useRoomStore } from '../../stores/roomStore';
 import { cn } from '../../lib/utils';
@@ -131,143 +123,83 @@ export const OnlineActivityStatus: React.FC = () => {
     };
   }, [pingServer]);
 
-  // Overall status classification
+  // Overall status classification (calm instrument colors, zero glow)
   const statusState = useMemo(() => {
     if (!isOnline) {
       return {
         label: 'Offline',
-        subtext: 'No Internet Connection',
-        color: 'text-rose-400',
-        bgColor: 'bg-rose-500/10',
-        borderColor: 'border-rose-500/20',
-        dotColor: 'bg-rose-400',
-        pulse: false,
+        tone: 'text-rose-600 dark:text-rose-400',
       };
     }
     if (!socketConnected) {
       return {
         label: 'Reconnecting',
-        subtext: 'Connecting to real-time mesh...',
-        color: 'text-amber-400',
-        bgColor: 'bg-amber-500/10',
-        borderColor: 'border-amber-500/20',
-        dotColor: 'bg-amber-400',
-        pulse: true,
+        tone: 'text-accent',
       };
     }
     if (latency !== null && latency > 200) {
       return {
-        label: 'High Latency',
-        subtext: `${latency}ms round-trip`,
-        color: 'text-amber-400',
-        bgColor: 'bg-amber-500/10',
-        borderColor: 'border-amber-500/20',
-        dotColor: 'bg-amber-400',
-        pulse: false,
+        label: 'High latency',
+        tone: 'text-accent',
       };
     }
     return {
-      label: 'Live & Synced',
-      subtext: latency !== null ? `${latency}ms latency` : 'Connected',
-      color: 'text-emerald-400',
-      bgColor: 'bg-emerald-500/10',
-      borderColor: 'border-emerald-500/20',
-      dotColor: 'bg-emerald-400',
-      pulse: true,
+      label: 'Synced',
+      tone: 'text-cool',
     };
   }, [isOnline, socketConnected, latency]);
 
   return (
-    <div
-      className={cn(
-        'card-subtle p-3 space-y-2.5 transition-all border shadow-xs',
-        statusState.borderColor,
-        statusState.bgColor
-      )}
-    >
-      {/* Header: Title and Reconnect/Ping button */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-          {isOnline ? (
-            <Activity className="w-3.5 h-3.5 text-accent" />
-          ) : (
-            <WifiOff className="w-3.5 h-3.5 text-rose-400" />
+    <div className="rounded-[6px] border border-border-subtle bg-surface px-3 py-2.5 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {!isOnline && (
+            <WifiOff className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true" />
           )}
-          <span>Network &amp; Peers</span>
-        </div>
-
-        <button
-          onClick={handleReconnect}
-          disabled={isChecking}
-          title={isChecking ? 'Checking latency...' : 'Refresh connection ping'}
-          className="p-1 rounded-md text-foreground-muted hover:text-foreground hover:bg-surface-hover transition-colors disabled:opacity-50"
-          type="button"
-        >
-          <RefreshCw
-            className={cn('w-3 h-3', isChecking && 'animate-spin text-accent')}
-          />
-        </button>
-      </div>
-
-      {/* Main Status Indicator Row */}
-      <div className="flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            {statusState.pulse && (
-              <span
-                className={cn(
-                  'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75',
-                  statusState.dotColor
-                )}
-              />
-            )}
-            <span
-              className={cn('relative inline-flex rounded-full h-2 w-2', statusState.dotColor)}
-            />
-          </span>
-          <span className={cn('font-medium text-[11px]', statusState.color)}>
+          <span className={cn('text-xs font-medium leading-[1.2] truncate', statusState.tone)}>
             {statusState.label}
           </span>
         </div>
 
-        {/* Latency Pill */}
-        {socketConnected && latency !== null && (
-          <span
-            className={cn(
-              'font-mono text-[10px] px-1.5 py-0.5 rounded-full border flex items-center gap-1',
-              latency < 60
-                ? 'bg-emerald-500/15 border-emerald-500/30 dark:text-emerald-300 text-emerald-600'
-                : latency < 150
-                ? 'bg-blue-500/15 border-blue-500/30 text-blue-300'
-                : 'bg-amber-500/15 border-amber-500/30 text-amber-300'
-            )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {socketConnected && latency !== null && (
+            <span className="font-measured text-xs text-foreground-secondary leading-none">
+              {latency}ms
+            </span>
+          )}
+          <button
+            onClick={handleReconnect}
+            disabled={isChecking}
+            title={isChecking ? 'Checking latency…' : 'Refresh connection ping'}
+            aria-label="Refresh connection ping"
+            className="p-1 rounded-[4px] text-foreground-muted hover:text-foreground hover:bg-surface-elevated transition-colors duration-150 disabled:opacity-50 cursor-pointer"
+            type="button"
           >
-            <Radio className="w-2.5 h-2.5 animate-pulse" />
-            {latency}ms
-          </span>
-        )}
+            <RefreshCw
+              aria-hidden="true"
+              className={cn('w-3 h-3', isChecking && 'animate-spin text-accent')}
+            />
+          </button>
+        </div>
       </div>
 
-      {/* Peer Activity Row: If in a study room, show real-time peers; else show mesh sync */}
-      <div className="text-[11px] text-foreground-muted flex items-center justify-between pt-1 border-t border-border/40">
-        {room ? (
-          <div className="flex items-center gap-1.5 text-foreground-secondary truncate">
-            <Users className="w-3 h-3 text-accent shrink-0" />
-            <span className="truncate">
-              <strong className="text-foreground font-semibold">{onlineMemberCount}</strong> /{' '}
-              {members.length} peer{members.length === 1 ? '' : 's'} online
-            </span>
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 text-foreground-secondary">
-            <Sparkles className="w-3 h-3 text-accent shrink-0" />
-            <span>Workspace sync active</span>
-          </div>
-        )}
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border-subtle text-xs text-foreground-muted">
+        <span className="truncate">
+          {room ? (
+            <>
+              <span className="font-measured text-foreground-secondary">
+                {onlineMemberCount}/{members.length}
+              </span>{' '}
+              {members.length === 1 ? 'peer' : 'peers'}
+            </>
+          ) : (
+            'Workspace ready'
+          )}
+        </span>
 
         <Link
           href="/credits"
-          className="text-[10px] text-foreground-muted hover:text-accent font-medium transition-colors shrink-0"
+          className="text-xs text-foreground-muted hover:text-foreground transition-colors duration-150 shrink-0"
         >
           Specs
         </Link>

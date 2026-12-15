@@ -20,7 +20,7 @@ export const Badge: React.FC<BadgeProps> = ({
 }) => {
   const variants = {
     default: 'bg-surface-elevated text-foreground-secondary border border-border',
-    accent: 'bg-accent/15 text-accent border border-accent/35 font-medium shadow-xs',
+    accent: 'bg-accent-muted text-accent border border-accent/35 font-medium',
     secondary: 'bg-surface text-foreground border border-border',
     warning: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/35 font-medium',
     danger: 'bg-red-500/15 text-red-700 dark:text-red-300 border border-red-500/35 font-medium',
@@ -39,8 +39,8 @@ export const Badge: React.FC<BadgeProps> = ({
   };
 
   const sizes = {
-    sm: 'text-xs px-2 py-0.5 rounded-md gap-1',
-    md: 'text-xs px-2.5 py-1 rounded-lg gap-1.5',
+    sm: 'text-xs px-2 py-0.5 rounded-[4px] gap-1',
+    md: 'text-xs px-2.5 py-1 rounded-[4px] gap-1.5',
   };
 
   return (

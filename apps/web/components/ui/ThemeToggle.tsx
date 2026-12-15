@@ -18,7 +18,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '', showLa
       onClick={toggleTheme}
       type="button"
       className={cn(
-        'inline-flex items-center justify-center h-9 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border hover:border-accent/40 transition-[background-color,border-color,color] duration-150 text-foreground-secondary hover:text-foreground shrink-0 cursor-pointer',
+        'inline-flex items-center justify-center h-9 rounded-[6px] bg-surface hover:bg-surface-elevated border border-border hover:border-border-strong transition-[background-color,border-color,color] duration-150 text-foreground-secondary hover:text-foreground shrink-0 cursor-pointer',
         showLabel ? 'px-3 gap-2' : 'w-9',
         className
       )}
