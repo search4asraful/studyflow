@@ -5,9 +5,9 @@ services:
     image: postgres:16-alpine
     container_name: studyflow_db
     environment:
-      POSTGRES_USER: asraful
-      POSTGRES_PASSWORD: UserPass#504
-      POSTGRES_DB: studyflow
+      POSTGRES_USER: ${POSTGRES_USER:-studyflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-studyflow}
     ports:
       - '5432:5432'
     volumes:

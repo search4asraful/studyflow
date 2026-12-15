@@ -13,7 +13,14 @@ interface RateLimitOptions {
 }
 
 function normalizeRateLimitPath(baseUrl: string, path: string): string {
-  const combined = `${baseUrl || ''}${path || ''}`
+  const rawCombined = `${baseUrl || ''}${path || ''}`;
+  let decoded = rawCombined;
+  try {
+    decoded = decodeURIComponent(rawCombined);
+  } catch {
+    // Keep raw path if percent-encoding is malformed
+  }
+  const combined = decoded
     .toLowerCase()
     .replace(/\/{2,}/g, '/');
   if (combined.length > 1 && combined.endsWith('/')) {

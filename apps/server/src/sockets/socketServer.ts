@@ -220,10 +220,19 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
         const room = await RoomService.findRoomByIdOrCode(roomId);
         const targetRoomId = room ? room.id : roomId;
 
+        const wasJoined =
+          socket.data.joinedRooms.has(targetRoomId) || socket.data.joinedRooms.has(roomId);
+
         socket.leave(`room:${roomId}`);
         socket.leave(`room:${targetRoomId}`);
         socket.data.joinedRooms.delete(roomId);
         socket.data.joinedRooms.delete(targetRoomId);
+
+        // Only broadcast/unregister/clear if this socket was actually joined to the room
+        if (!wasJoined) {
+          return;
+        }
+
         TimerService.unregisterParticipant(targetRoomId, user.id);
 
         socket.to(`room:${targetRoomId}`).emit(SOCKET_EVENTS.SERVER.ROOM_PARTICIPANT_LEFT, {

@@ -77,12 +77,17 @@ export class AuthService {
     };
   }
 
+  // Precomputed bcrypt hash (cost 10) used to equalize timing when a login email does not exist
+  private static readonly DUMMY_PASSWORD_HASH =
+    '$2b$10$CwTycUXWue0Thq9StjUM0uJ8uJ3lJ1kF2L4p9r6wX8yZ0aBcDeFgH';
+
   static async login(data: LoginInput): Promise<{ user: SafeUser; token: string }> {
     const user = await prisma.user.findUnique({
-      where: { email: data.email.toLowerCase() },
+      where: { email: data.email.trim().toLowerCase() },
     });
 
     if (!user) {
+      await bcrypt.compare(data.password, this.DUMMY_PASSWORD_HASH);
       throw new UnauthorizedError('Invalid email or password');
     }
 

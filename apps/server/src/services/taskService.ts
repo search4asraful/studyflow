@@ -307,6 +307,11 @@ export class TaskService {
     const tasks = await prisma.task.findMany({
       where: {
         OR: [{ assigneeId: userId }, { createdById: userId }],
+        room: {
+          members: {
+            some: { userId },
+          },
+        },
       },
       include: {
         createdBy: {

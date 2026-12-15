@@ -13,6 +13,10 @@ const isProd = nodeEnv === 'production';
 const INSECURE_DEFAULT_SECRETS = new Set([
   'studyflow_default_secret_key_change_me',
   'studyflow_cookie_secret',
+  'studyflow_super_secret_jwt_key_production_2026',
+  'studyflow_cookie_secret_key_production_2026',
+  'replace_with_a_secure_random_jwt_secret_production',
+  'replace_with_a_secure_random_cookie_secret_production',
   'change_me',
   'secret',
 ]);

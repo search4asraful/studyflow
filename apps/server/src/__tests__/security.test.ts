@@ -132,6 +132,40 @@ describe('Security Audit Regression Tests', () => {
     expect(res3.statusCode).toBe(429);
   });
 
+  it('rate limiter normalizes percent-encoded paths to prevent bypasses', () => {
+    const limiter = createRateLimiter({ windowMs: 60_000, max: 2 });
+    const makeRes = () => ({
+      statusCode: 200,
+      headers: {} as Record<string, string>,
+      body: null as any,
+      setHeader(k: string, v: string) {
+        this.headers[k] = v;
+      },
+      status(code: number) {
+        this.statusCode = code;
+        return this;
+      },
+      json(payload: any) {
+        this.body = payload;
+        return this;
+      },
+    });
+
+    const next1 = vi.fn();
+    limiter({ ip: '10.0.0.2', baseUrl: '/api/auth', path: '/login', socket: {} } as any, makeRes() as any, next1);
+    expect(next1).toHaveBeenCalledTimes(1);
+
+    const next2 = vi.fn();
+    limiter({ ip: '10.0.0.2', baseUrl: '/api/auth', path: '/%6cogin', socket: {} } as any, makeRes() as any, next2);
+    expect(next2).toHaveBeenCalledTimes(1);
+
+    const next3 = vi.fn();
+    const res3 = makeRes();
+    limiter({ ip: '10.0.0.2', baseUrl: '/api/auth', path: '/%4cogin/', socket: {} } as any, res3 as any, next3);
+    expect(next3).not.toHaveBeenCalled();
+    expect(res3.statusCode).toBe(429);
+  });
+
   it('bounds RoomActivityService memory across many rooms', () => {
     for (let i = 0; i < 510; i++) {
       RoomActivityService.broadcastActivity(`sec-test-room-${i}`, {

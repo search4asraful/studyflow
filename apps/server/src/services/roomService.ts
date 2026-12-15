@@ -151,6 +151,8 @@ export class RoomService {
       ownerId: r.ownerId,
       owner: {
         ...r.owner,
+        // Avoid exposing other users' email addresses in room list responses
+        email: r.ownerId === userId ? r.owner.email : '',
         createdAt: r.owner.createdAt.toISOString(),
       },
       memberCount: r._count.members,
@@ -498,12 +500,22 @@ export class RoomService {
       throw new ForbiddenError('Only the room owner can update room settings');
     }
 
+    // Rotate inviteCode when transitioning from public to private so prior public viewers cannot rejoin
+    let rotatedInviteCode: string | undefined;
+    if (input.isPrivate === true && !room.isPrivate) {
+      rotatedInviteCode = this.generateInviteCode();
+      while (await prisma.studyRoom.findUnique({ where: { inviteCode: rotatedInviteCode } })) {
+        rotatedInviteCode = this.generateInviteCode();
+      }
+    }
+
     const updated = await prisma.studyRoom.update({
       where: { id: room.id },
       data: {
         ...(input.name ? { name: input.name } : {}),
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.isPrivate !== undefined ? { isPrivate: input.isPrivate } : {}),
+        ...(rotatedInviteCode ? { inviteCode: rotatedInviteCode } : {}),
         ...(input.focusDuration ? { focusDuration: input.focusDuration } : {}),
         ...(input.shortBreakDuration ? { shortBreakDuration: input.shortBreakDuration } : {}),
         ...(input.longBreakDuration ? { longBreakDuration: input.longBreakDuration } : {}),
@@ -677,6 +689,18 @@ export class RoomService {
         userId: targetUserId,
       },
     });
+
+    // Rotate invite code on private rooms so a kicked member cannot rejoin using the old code
+    if (room.isPrivate) {
+      let rotatedInviteCode = this.generateInviteCode();
+      while (await prisma.studyRoom.findUnique({ where: { inviteCode: rotatedInviteCode } })) {
+        rotatedInviteCode = this.generateInviteCode();
+      }
+      await prisma.studyRoom.update({
+        where: { id: room.id },
+        data: { inviteCode: rotatedInviteCode },
+      });
+    }
 
     await this.evictUserFromRoomSockets(room.id, targetUserId);
   }
