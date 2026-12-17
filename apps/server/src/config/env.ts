@@ -58,7 +58,9 @@ const cookieSameSiteRaw = process.env.COOKIE_SAME_SITE?.trim().toLowerCase();
 const cookieSameSite: 'lax' | 'strict' | 'none' =
   cookieSameSiteRaw === 'none' || cookieSameSiteRaw === 'strict' || cookieSameSiteRaw === 'lax'
     ? cookieSameSiteRaw
-    : 'lax';
+    : isProd
+      ? 'none'
+      : 'lax';
 
 export const env = {
   PORT: parseInt(process.env.PORT || '4000', 10),
