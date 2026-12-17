@@ -90,6 +90,8 @@ interface AstroRoomChatPanelProps {
   members?: RoomMember[];
   currentUserRole?: RoomRole;
   roomOwnerId?: string;
+  activeTab?: 'chat' | 'members';
+  onTabChange?: (tab: 'chat' | 'members') => void;
 }
 
 const QUICK_REACTIONS = ['🔥', '👏', '🧠', '☕', '🎯', '💯'];
@@ -102,6 +104,8 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
   members,
   currentUserRole,
   roomOwnerId,
+  activeTab: controlledTab,
+  onTabChange,
 }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   const feedScrollRef = useRef<HTMLDivElement>(null);
@@ -111,6 +115,8 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
 
   // Track open role dropdown on member card
   const [roleMenuOpenMemberId, setRoleMenuOpenMemberId] = useState<string | null>(null);
+  // Track expanded consecutive activity groups in the chat feed
+  const [expandedActivityGroups, setExpandedActivityGroups] = useState<Set<string>>(new Set());
 
   const authUser = useAuthStore((s) => s.user);
 
@@ -171,7 +177,15 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
   }, [activeMembers]);
 
   // Active top tab: 'chat' | 'members'
-  const [activeTab, setActiveTab] = useState<'chat' | 'members'>('chat');
+  const [internalTab, setInternalTab] = useState<'chat' | 'members'>('chat');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (tab: 'chat' | 'members') => {
+    if (onTabChange) {
+      onTabChange(tab);
+    } else {
+      setInternalTab(tab);
+    }
+  };
 
   // 1-on-1 Private Chat state: null means group room chat, or a specific member
   const [privateChatMember, setPrivateChatMember] = useState<WorkspaceMember | null>(null);
@@ -190,7 +204,6 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
   const [mentionIndex, setMentionIndex] = useState(0);
 
   // Incoming message indicators
-  const [unreadRoomCount, setUnreadRoomCount] = useState<number>(0);
   const [unreadDirect, setUnreadDirect] = useState<Record<string, number>>({});
   const [incomingDirectAlert, setIncomingDirectAlert] = useState<{
     senderId: string;
@@ -200,12 +213,6 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
 
   const isInitialMountRef = useRef(true);
   const processedActivityIdsRef = useRef<Set<string>>(new Set());
-
-  // Total direct unread across all members
-  const totalUnreadDirect = useMemo(
-    () => Object.values(unreadDirect).reduce((sum, count) => sum + count, 0),
-    [unreadDirect]
-  );
 
   // Sync incoming socket activities and chat messages into room feed without duplicates
   useEffect(() => {
@@ -305,9 +312,6 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
           // Audio chime & indicator for new room messages from others
           if (isNewActivity && !isFromMe) {
             playChatSound();
-            if (activeTab !== 'chat' || privateChatMember !== null) {
-              setUnreadRoomCount((c) => c + 1);
-            }
           }
 
           const optimisticIndex = updated.findIndex(
@@ -337,13 +341,14 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
             hasChanges = true;
           }
         } else {
+          const shortName = act.userName.trim().split(/\s+/).slice(0, 2).join(' ');
           let cleanText = '';
           if (act.details) {
             cleanText = act.details.startsWith(act.userName)
-              ? act.details
-              : `${act.userName}: ${act.details}`;
+              ? `${shortName}${act.details.slice(act.userName.length)}`
+              : `${shortName}: ${act.details}`;
           } else {
-            cleanText = `${act.userName} ${act.action.replace(/_/g, ' ').toLowerCase()}`;
+            cleanText = `${shortName} ${act.action.replace(/_/g, ' ').toLowerCase()}`;
           }
 
           // Deduplicate identical system/task activity within 5s
@@ -410,7 +415,6 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
 
   const handleBackToRoomChat = () => {
     setPrivateChatMember(null);
-    setUnreadRoomCount(0);
 
     if (contentAreaRef.current) {
       gsap.fromTo(
@@ -418,13 +422,6 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
         { opacity: 0, x: -10 },
         { opacity: 1, x: 0, duration: 0.2, ease: 'power2.out' }
       );
-    }
-  };
-
-  const handleSelectChatTab = () => {
-    setActiveTab('chat');
-    if (!privateChatMember) {
-      setUnreadRoomCount(0);
     }
   };
 
@@ -569,7 +566,7 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
     handleSend(emoji);
   };
 
-  const renderMessageContent = (text: string, isMe = false) => {
+  const renderMessageContent = (text: string, _isMe = false) => {
     // Sort all member names by length descending to match full names first (e.g. "Dr. Sarah Chen" before "Sarah")
     const knownNames = allWorkspaceMembers
       .map((m) => m.name.trim())
@@ -636,8 +633,6 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
     ? privateThreads[privateChatMember.id] || []
     : roomMessages;
 
-  const chatMessagesCount = roomMessages.filter((m) => m.type === 'chat').length;
-
   return (
     <div
       ref={panelRef}
@@ -646,8 +641,11 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
         className
       )}
     >
-      {/* Top Hairline Header / Segmented Switcher */}
-      {privateChatMember ? (
+      {/* Top Hairline Header (1:1 Private Chat) */}
+      {privateChatMember && (() => {
+        const livePrivateMember =
+          activeMembers.find((m) => m.id === privateChatMember.id) ?? privateChatMember;
+        return (
         <div className="flex items-center justify-between px-3 py-2 border-b border-border/60 shrink-0 bg-surface/60">
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -661,23 +659,29 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
             </button>
 
             <div className="relative shrink-0">
-              {privateChatMember.avatarUrl ? (
+              {livePrivateMember.avatarUrl ? (
                 <img
-                  src={privateChatMember.avatarUrl}
-                  alt={privateChatMember.name}
+                  src={livePrivateMember.avatarUrl}
+                  alt={livePrivateMember.name}
                   className="w-7 h-7 rounded-full object-cover border border-border"
                 />
               ) : (
                 <div className="w-7 h-7 rounded-full bg-accent-muted border border-accent/40 flex items-center justify-center text-xs text-accent font-semibold">
-                  {privateChatMember.name.charAt(0)}
+                  {livePrivateMember.name.charAt(0)}
                 </div>
               )}
-              <span className="w-2 h-2 rounded-full bg-emerald-400 absolute -bottom-0.5 -right-0.5 ring-1 ring-surface" />
+              <span
+                className={cn(
+                  'w-2 h-2 rounded-full absolute -bottom-0.5 -right-0.5 ring-1 ring-surface transition-colors',
+                  livePrivateMember.isOnline ? 'bg-emerald-400' : 'bg-foreground-muted/40'
+                )}
+                title={livePrivateMember.isOnline ? 'Online' : 'Offline'}
+              />
             </div>
 
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="text-sm font-semibold text-foreground truncate">
-                {privateChatMember.name}
+                {livePrivateMember.name}
               </span>
               <span className="text-xs px-1.5 py-0.5 rounded-md bg-accent-muted border border-accent/30 text-accent font-medium inline-flex items-center gap-1 shrink-0">
                 <Lock className="w-3 h-3" />
@@ -696,57 +700,8 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
-      ) : (
-        <div className="px-3 py-2 border-b border-border/60 shrink-0">
-          {/* Segmented Flat Control */}
-          <div className="flex items-center gap-1 p-1 bg-surface-subtle rounded-xl border border-border/70 w-full text-xs">
-            <button
-              type="button"
-              onClick={handleSelectChatTab}
-              className={cn(
-                'flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-[background-color,border-color,color] duration-150 cursor-pointer relative',
-                activeTab === 'chat' && !privateChatMember
-                  ? 'bg-surface-elevated text-foreground font-semibold border border-border/70'
-                  : 'text-foreground-secondary hover:text-foreground border border-transparent'
-              )}
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-accent" />
-              <span>Chat</span>
-              {unreadRoomCount > 0 && (activeTab !== 'chat' || privateChatMember !== null) ? (
-                <span className="text-xs font-semibold px-1.5 rounded-full bg-rose-500 text-white tabular-nums">
-                  {unreadRoomCount}
-                </span>
-              ) : chatMessagesCount > 0 ? (
-                <span className="text-xs text-foreground-muted tabular-nums">
-                  {chatMessagesCount}
-                </span>
-              ) : null}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('members')}
-              className={cn(
-                'flex-1 py-1.5 px-2.5 rounded-lg font-medium flex items-center justify-center gap-1.5 transition-[background-color,border-color,color] duration-150 cursor-pointer relative',
-                activeTab === 'members'
-                  ? 'bg-surface-elevated text-foreground font-semibold border border-border/70'
-                  : 'text-foreground-secondary hover:text-foreground border border-transparent'
-              )}
-            >
-              <Users className="w-3.5 h-3.5 text-accent" />
-              <span>Members</span>
-              <span className="text-xs text-foreground-muted tabular-nums">
-                {activeMembers.length + 1}
-              </span>
-              {totalUnreadDirect > 0 && (
-                <span className="text-xs font-semibold px-1.5 rounded-full bg-rose-500 text-white tabular-nums">
-                  {totalUnreadDirect}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Main Content Area */}
       <div ref={contentAreaRef} className="flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -1059,46 +1014,125 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                 </p>
               </div>
             ) : (
-              activeMessages.map((msg, index) => {
-                const isMe = msg.senderId === currentUser.id;
-                const prevMsg = index > 0 ? activeMessages[index - 1] : null;
+              (() => {
+                type FeedEntry =
+                  | { kind: 'activity-group'; id: string; items: ChatMessageItem[] }
+                  | { kind: 'chat'; item: ChatMessageItem; prevItem: ChatMessageItem | null };
 
-                const isSameSenderAsPrev =
-                  !msg.isSystem &&
-                  !prevMsg?.isSystem &&
-                  prevMsg?.senderId === msg.senderId &&
-                  Math.abs(new Date(msg.timestamp).getTime() - new Date(prevMsg.timestamp).getTime()) < 120000;
-
-                if (msg.isSystem) {
-                  return (
-                    <div key={msg.id} className="flex items-center justify-center my-1.5">
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-subtle/80 border border-border/50 text-xs text-foreground-muted max-w-[95%]">
-                        <Sparkles className="w-3 h-3 text-accent shrink-0" />
-                        <span className="truncate">{msg.content}</span>
-                        <span className="text-foreground-muted/80 tabular-nums shrink-0">
-                          {format(new Date(msg.timestamp), 'HH:mm')}
-                        </span>
-                      </div>
-                    </div>
-                  );
+                const feedEntries: FeedEntry[] = [];
+                for (let i = 0; i < activeMessages.length; i++) {
+                  const msg = activeMessages[i];
+                  if (msg.isSystem) {
+                    const last = feedEntries[feedEntries.length - 1];
+                    if (last && last.kind === 'activity-group') {
+                      last.items.push(msg);
+                    } else {
+                      feedEntries.push({
+                        kind: 'activity-group',
+                        id: `act-grp-${msg.id}`,
+                        items: [msg],
+                      });
+                    }
+                  } else {
+                    const prevMsg = i > 0 ? activeMessages[i - 1] : null;
+                    feedEntries.push({ kind: 'chat', item: msg, prevItem: prevMsg });
+                  }
                 }
 
-                return (
-                  <div
-                    key={msg.id}
-                    className={cn(
-                      'flex flex-col max-w-[85%]',
-                      isMe ? 'ml-auto items-end' : 'mr-auto items-start',
-                      isSameSenderAsPrev ? 'mt-0.5' : 'mt-2.5'
-                    )}
-                  >
-                    {!isSameSenderAsPrev && (
-                      <div className="flex items-center gap-2 text-xs text-foreground-muted px-1 mb-1">
-                        <span className={cn('font-medium', isMe ? 'text-accent' : 'text-foreground-secondary')}>
-                          {isMe ? 'You' : msg.senderName}
+                const toggleActivityGroup = (groupId: string) => {
+                  setExpandedActivityGroups((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(groupId)) next.delete(groupId);
+                    else next.add(groupId);
+                    return next;
+                  });
+                };
+
+                return feedEntries.map((entry) => {
+                  if (entry.kind === 'activity-group') {
+                    const { id: groupId, items } = entry;
+                    if (items.length === 1) {
+                      const single = items[0];
+                      return (
+                        <div key={single.id} className="flex items-center justify-center my-1">
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-subtle/70 border border-border/50 text-[11px] text-foreground-muted max-w-[95%]">
+                            <Sparkles className="w-3 h-3 text-accent shrink-0" />
+                            <span className="truncate">{single.content}</span>
+                            <span className="text-foreground-muted/75 tabular-nums shrink-0">
+                              {format(new Date(single.timestamp), 'h:mm a')}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    const isExpanded = expandedActivityGroups.has(groupId);
+                    const latest = items[items.length - 1];
+
+                    return (
+                      <div key={groupId} className="flex flex-col items-center my-1.5 gap-1">
+                        <button
+                          type="button"
+                          onClick={() => toggleActivityGroup(groupId)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-subtle/80 hover:bg-surface-elevated border border-border/60 text-[11px] text-foreground-secondary hover:text-foreground transition-colors cursor-pointer"
+                          title={isExpanded ? 'Collapse updates' : 'Expand room updates'}
+                        >
+                          <Sparkles className="w-3 h-3 text-accent shrink-0" />
+                          <span className="font-medium">{items.length} room updates</span>
+                          <span className="text-foreground-muted/75 tabular-nums">
+                            {format(new Date(latest.timestamp), 'h:mm a')}
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              'w-3 h-3 text-foreground-muted transition-transform duration-150',
+                              isExpanded && 'rotate-180'
+                            )}
+                          />
+                        </button>
+
+                        {isExpanded && (
+                          <div className="w-full max-w-[95%] rounded-xl bg-surface-subtle/60 border border-border/50 px-2.5 py-1.5 space-y-1">
+                            {items.map((act) => (
+                              <div
+                                key={act.id}
+                                className="flex items-center justify-between gap-2 text-[11px] text-foreground-muted"
+                              >
+                                <span className="truncate">{act.content}</span>
+                                <span className="text-[10px] text-foreground-muted/75 tabular-nums shrink-0">
+                                  {format(new Date(act.timestamp), 'h:mm a')}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  const msg = entry.item;
+                  const prevMsg = entry.prevItem;
+                  const isMe = msg.senderId === currentUser.id;
+                  const isSameSenderAsPrev =
+                    !prevMsg?.isSystem &&
+                    prevMsg?.senderId === msg.senderId &&
+                    Math.abs(new Date(msg.timestamp).getTime() - new Date(prevMsg.timestamp).getTime()) < 120000;
+
+                  return (
+                    <div
+                      key={msg.id}
+                      className={cn(
+                        'flex flex-col max-w-[85%]',
+                        isMe ? 'ml-auto items-end' : 'mr-auto items-start',
+                        isSameSenderAsPrev ? 'mt-0.5' : 'mt-2.5'
+                      )}
+                    >
+                      {!isSameSenderAsPrev && (
+                        <div className="flex items-center gap-2 text-xs text-foreground-muted px-1 mb-1">
+                          <span className={cn('font-medium', isMe ? 'text-accent' : 'text-foreground-secondary')}>
+                            {isMe ? 'You' : msg.senderName}
                         </span>
                         <span className="tabular-nums text-foreground-muted">
-                          {format(new Date(msg.timestamp), 'HH:mm')}
+                          {format(new Date(msg.timestamp), 'h:mm a')}
                         </span>
                       </div>
                     )}
@@ -1115,7 +1149,8 @@ export const AstroRoomChatPanel: React.FC<AstroRoomChatPanelProps> = ({
                     </div>
                   </div>
                 );
-              })
+                });
+              })()
             )}
           </div>
         )}

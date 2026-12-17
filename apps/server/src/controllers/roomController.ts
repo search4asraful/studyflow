@@ -41,6 +41,16 @@ export class RoomController {
     }
   }
 
+  static async joinPublicRoom(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = req.params.id as string;
+      const details = await RoomService.getRoomDetails(id, req.user!.id, true);
+      res.status(200).json({ success: true, data: details });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   static async leaveRoom(req: Request, res: Response, next: NextFunction) {
     try {
       const id = req.params.id as string;

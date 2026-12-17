@@ -49,7 +49,7 @@ export const Modal: React.FC<ModalProps> = ({
       const timer = setTimeout(() => {
         setShouldRender(false);
         setIsClosing(false);
-      }, 150);
+      }, 100);
       return () => clearTimeout(timer);
     }
   }, [isOpen, shouldRender]);
@@ -72,28 +72,28 @@ export const Modal: React.FC<ModalProps> = ({
   const modalContent = (
     <div
       className={cn(
-        'fixed inset-0 z-50 flex items-center justify-center p-4 transition-all',
+        'fixed inset-0 z-50 flex items-center justify-center p-4',
         isClosing ? 'pointer-events-none' : 'pointer-events-auto'
       )}
       role="dialog"
       aria-modal="true"
     >
-      {/* Backdrop with pure GPU-accelerated opacity (Zero flicker) */}
+      {/* Backdrop with fast GPU-accelerated opacity */}
       <div
         onClick={onClose}
         className={cn(
-          'fixed inset-0 bg-black/60 backdrop-blur-xs transform-gpu transition-opacity duration-150 ease-out',
-          isClosing ? 'opacity-0' : 'opacity-100 animate-in fade-in'
+          'fixed inset-0 bg-black/40 dark:bg-black/65 transition-opacity duration-100 ease-out',
+          isClosing ? 'opacity-0' : 'opacity-100 animate-[modal-backdrop-in_100ms_ease-out]'
         )}
       />
 
-      {/* Dialog Container with pure GPU hardware acceleration */}
+      {/* Dialog Container with snappy GPU transform/opacity */}
       <div
         className={cn(
-          'relative w-full max-w-lg max-h-[90vh] overflow-y-auto card-elevated p-6 shadow-2xl z-10 transform-gpu transition-all duration-150 ease-out bg-surface-elevated/95',
+          'relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-surface text-foreground p-6 shadow-xl z-10 transition-[opacity,transform] duration-100 ease-out',
           isClosing
-            ? 'opacity-0 scale-95 translate-y-2'
-            : 'opacity-100 scale-100 translate-y-0 animate-in fade-in zoom-in-95 duration-150',
+            ? 'opacity-0 scale-[0.97] translate-y-1'
+            : 'opacity-100 scale-100 translate-y-0 animate-[modal-dialog-in_120ms_cubic-bezier(0.16,1,0.3,1)]',
           className
         )}
         onClick={(e) => e.stopPropagation()}

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { disconnectSocket, reconnectSocket } from './socket';
+import { invalidateApiCache } from './cache';
 import { toast } from 'sonner';
 
 export type TabSyncEvent =
@@ -114,12 +115,13 @@ function handleIncomingEvent(event: TabSyncEvent) {
       }
       break;
 
-    case 'AUTH_LOGOUT':
+      case 'AUTH_LOGOUT':
       // Synchronized cross-tab logout: immediately disconnect, clear state & redirect
       disconnectSocket();
       try {
         window.localStorage.removeItem('studyflow-auth-storage');
         window.sessionStorage.clear();
+        invalidateApiCache(undefined, false);
       } catch {
         // Ignore
       }
@@ -236,6 +238,14 @@ export function initTabSync(): () => void {
  * Broadcast logout to all other open tabs
  */
 export function broadcastLogout(): void {
+  try {
+    invalidateApiCache(undefined, false);
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.clear();
+    }
+  } catch {
+    // Ignore
+  }
   broadcastTabEvent({
     type: 'AUTH_LOGOUT',
     timestamp: Date.now(),

@@ -6,6 +6,8 @@ import {
   UpdateRoomInput,
   StudyRoom,
   RoomStatePayload,
+  SOCKET_EVENTS,
+  AuthoritativeTimerState,
 } from '../shared';
 import { BadRequestError, ForbiddenError, NotFoundError } from '../utils/errors';
 import { TimerService } from './timerService';
@@ -102,10 +104,7 @@ export class RoomService {
       longBreakDuration: room.longBreakDuration,
       cyclesBeforeLongBreak: room.cyclesBeforeLongBreak,
       ownerId: room.ownerId,
-      owner: {
-        ...room.owner,
-        createdAt: room.owner.createdAt.toISOString(),
-      },
+      owner: this.sanitizeUser(room.owner, userId),
       memberCount: room._count.members,
       createdAt: room.createdAt.toISOString(),
       updatedAt: room.updatedAt.toISOString(),
@@ -195,7 +194,29 @@ export class RoomService {
     return room.id;
   }
 
-  static async getRoomDetails(roomIdOrCode: string, userId: string): Promise<RoomStatePayload> {
+  private static sanitizeUser(u: {
+    id: string;
+    email: string;
+    name: string;
+    avatarUrl: string | null;
+    bio: string | null;
+    createdAt: Date;
+  }, requestingUserId: string) {
+    return {
+      id: u.id,
+      email: u.id === requestingUserId ? u.email : '',
+      name: u.name,
+      avatarUrl: u.avatarUrl,
+      bio: u.bio,
+      createdAt: u.createdAt.toISOString(),
+    };
+  }
+
+  static async getRoomDetails(
+    roomIdOrCode: string,
+    userId: string,
+    autoJoinPublic = false
+  ): Promise<RoomStatePayload> {
     const room = await prisma.studyRoom.findFirst({
       where: {
         OR: [
@@ -251,6 +272,21 @@ export class RoomService {
                 createdAt: true,
               },
             },
+            assignees: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                    avatarUrl: true,
+                    bio: true,
+                    createdAt: true,
+                  },
+                },
+              },
+              orderBy: { assignedAt: 'asc' },
+            },
           },
           orderBy: [{ status: 'asc' }, { position: 'asc' }, { createdAt: 'desc' }],
         },
@@ -266,6 +302,9 @@ export class RoomService {
     // Verify membership
     let member = room.members.find((m) => m.userId === userId);
     if (!member && !room.isPrivate) {
+      if (!autoJoinPublic) {
+        throw new ForbiddenError('Join this room to access its details');
+      }
       // Re-verify against database in case member was created concurrently
       member = (await prisma.roomMember.findUnique({
         where: {
@@ -350,10 +389,7 @@ export class RoomService {
         longBreakDuration: room.longBreakDuration,
         cyclesBeforeLongBreak: room.cyclesBeforeLongBreak,
         ownerId: room.ownerId,
-        owner: {
-          ...room.owner,
-          createdAt: room.owner.createdAt.toISOString(),
-        },
+        owner: this.sanitizeUser(room.owner, userId),
         memberCount: room.members.length,
         createdAt: room.createdAt.toISOString(),
         updatedAt: room.updatedAt.toISOString(),
@@ -364,39 +400,39 @@ export class RoomService {
         roomId: m.roomId,
         userId: m.userId,
         role: m.role as any,
-        user: {
-          ...m.user,
-          createdAt: m.user.createdAt.toISOString(),
-        },
+        user: this.sanitizeUser(m.user, userId),
         joinedAt: m.joinedAt.toISOString(),
         lastActiveAt: m.lastActiveAt.toISOString(),
         isOnline: activeParticipants.includes(m.userId),
       })),
       timerState,
-      tasks: room.tasks.map((t) => ({
-        id: t.id,
-        roomId: t.roomId,
-        title: t.title,
-        description: t.description,
-        status: t.status as any,
-        priority: t.priority as any,
-        assigneeId: t.assigneeId,
-        assignee: t.assignee
-          ? {
-              ...t.assignee,
-              createdAt: t.assignee.createdAt.toISOString(),
-            }
-          : null,
-        createdById: t.createdById,
-        createdBy: {
-          ...t.createdBy,
-          createdAt: t.createdBy.createdAt.toISOString(),
-        },
-        dueDate: t.dueDate ? t.dueDate.toISOString() : null,
-        position: t.position,
-        createdAt: t.createdAt.toISOString(),
-        updatedAt: t.updatedAt.toISOString(),
-      })),
+      tasks: room.tasks.map((t) => {
+        const mappedAssignees =
+          t.assignees && t.assignees.length > 0
+            ? t.assignees.map((a) => this.sanitizeUser(a.user, userId))
+            : t.assignee
+              ? [this.sanitizeUser(t.assignee, userId)]
+              : [];
+
+        return {
+          id: t.id,
+          roomId: t.roomId,
+          title: t.title,
+          description: t.description,
+          status: t.status as any,
+          priority: t.priority as any,
+          assigneeId: mappedAssignees[0]?.id ?? t.assigneeId,
+          assignee: mappedAssignees[0] ?? null,
+          assigneeIds: mappedAssignees.map((u) => u.id),
+          assignees: mappedAssignees,
+          createdById: t.createdById,
+          createdBy: this.sanitizeUser(t.createdBy, userId),
+          dueDate: t.dueDate ? t.dueDate.toISOString() : null,
+          position: t.position,
+          createdAt: t.createdAt.toISOString(),
+          updatedAt: t.updatedAt.toISOString(),
+        };
+      }),
       recentActivities: RoomActivityService.getRecentActivities(roomId),
     };
   }
@@ -454,10 +490,7 @@ export class RoomService {
       longBreakDuration: room.longBreakDuration,
       cyclesBeforeLongBreak: room.cyclesBeforeLongBreak,
       ownerId: room.ownerId,
-      owner: {
-        ...room.owner,
-        createdAt: room.owner.createdAt.toISOString(),
-      },
+      owner: this.sanitizeUser(room.owner, userId),
       memberCount: room._count.members + (existingMember ? 0 : 1),
       createdAt: room.createdAt.toISOString(),
       updatedAt: room.updatedAt.toISOString(),
@@ -477,7 +510,7 @@ export class RoomService {
     }
 
     // Idempotent delete: deleteMany will not throw P2025 error if record is not found
-    await prisma.roomMember.deleteMany({
+    const deleted = await prisma.roomMember.deleteMany({
       where: {
         roomId: room.id,
         userId,
@@ -485,6 +518,30 @@ export class RoomService {
     });
 
     await this.evictUserFromRoomSockets(room.id, userId);
+
+    if (deleted.count > 0) {
+      const leavingUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true },
+      });
+      const userName = leavingUser?.name || 'Member';
+
+      if (this.io) {
+        this.io.to(`room:${room.id}`).emit(SOCKET_EVENTS.SERVER.ROOM_PARTICIPANT_LEFT, {
+          userId,
+          userName,
+          roomId: room.id,
+          removed: true,
+        });
+      }
+
+      RoomActivityService.broadcastActivity(room.id, {
+        userId,
+        userName,
+        action: 'MEMBER_LEFT',
+        details: `${userName} left the room`,
+      });
+    }
   }
 
   static async updateRoom(
@@ -536,7 +593,39 @@ export class RoomService {
       },
     });
 
-    return {
+    // Sync idle timerState if timer durations changed
+    let updatedTimerState: AuthoritativeTimerState | undefined;
+    const durationsChanged =
+      input.focusDuration !== undefined ||
+      input.shortBreakDuration !== undefined ||
+      input.longBreakDuration !== undefined;
+
+    if (durationsChanged) {
+      const currentTimer = await prisma.timerState.findUnique({
+        where: { roomId: updated.id },
+      });
+      if (currentTimer && currentTimer.status === TimerStatus.IDLE) {
+        const newPhaseDuration =
+          currentTimer.phase === TimerPhase.FOCUS
+            ? updated.focusDuration
+            : currentTimer.phase === TimerPhase.SHORT_BREAK
+              ? updated.shortBreakDuration
+              : updated.longBreakDuration;
+
+        if (newPhaseDuration !== currentTimer.totalPhaseDuration) {
+          await prisma.timerState.update({
+            where: { roomId: updated.id },
+            data: {
+              remainingSeconds: newPhaseDuration,
+              totalPhaseDuration: newPhaseDuration,
+            },
+          });
+          updatedTimerState = await TimerService.getAuthoritativeState(updated.id);
+        }
+      }
+    }
+
+    const formattedRoom: StudyRoom = {
       id: updated.id,
       name: updated.name,
       description: updated.description,
@@ -547,14 +636,34 @@ export class RoomService {
       longBreakDuration: updated.longBreakDuration,
       cyclesBeforeLongBreak: updated.cyclesBeforeLongBreak,
       ownerId: updated.ownerId,
-      owner: {
-        ...updated.owner,
-        createdAt: updated.owner.createdAt.toISOString(),
-      },
+      owner: this.sanitizeUser(updated.owner, userId),
       memberCount: updated._count.members,
       createdAt: updated.createdAt.toISOString(),
       updatedAt: updated.updatedAt.toISOString(),
     };
+
+    RoomActivityService.broadcastActivity(updated.id, {
+      userId,
+      userName: updated.owner.name,
+      action: 'ROOM_UPDATED',
+      details: `${updated.owner.name} updated room settings`,
+    });
+
+    if (this.io) {
+      const broadcastRoom = {
+        ...formattedRoom,
+        owner: this.sanitizeUser(updated.owner, ''),
+      };
+      this.io.to(`room:${updated.id}`).emit(SOCKET_EVENTS.SERVER.ROOM_UPDATED, {
+        room: broadcastRoom,
+        ...(updatedTimerState ? { timerState: updatedTimerState } : {}),
+      });
+      if (updatedTimerState) {
+        this.io.to(`room:${updated.id}`).emit(SOCKET_EVENTS.SERVER.TIMER_STATE, updatedTimerState);
+      }
+    }
+
+    return formattedRoom;
   }
 
   static async deleteRoom(roomId: string, userId: string): Promise<void> {

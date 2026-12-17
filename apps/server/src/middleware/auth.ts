@@ -16,6 +16,7 @@ declare global {
 interface JwtPayload {
   userId: string;
   email: string;
+  tokenVersion?: number;
 }
 
 export const authenticate = async (req: Request, _res: Response, next: NextFunction) => {
@@ -46,6 +47,7 @@ export const authenticate = async (req: Request, _res: Response, next: NextFunct
         name: true,
         avatarUrl: true,
         bio: true,
+        tokenVersion: true,
         createdAt: true,
       },
     });
@@ -54,8 +56,16 @@ export const authenticate = async (req: Request, _res: Response, next: NextFunct
       throw new UnauthorizedError('User no longer exists');
     }
 
+    if (typeof decoded.tokenVersion !== 'number' || decoded.tokenVersion !== user.tokenVersion) {
+      throw new UnauthorizedError('Invalid or expired authentication token');
+    }
+
     req.user = {
-      ...user,
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+      bio: user.bio,
       createdAt: user.createdAt.toISOString(),
     };
 

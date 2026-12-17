@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { useAuthStore } from '../../stores/authStore';
+import { useUIStore } from '../../stores/uiStore';
 import { triggerConfetti } from '../../lib/confetti';
 import { cn } from '../../lib/utils';
 
@@ -31,7 +32,6 @@ interface CommandItem {
   title: string;
   subtitle?: string;
   icon: React.ReactNode;
-  shortcut?: string;
   action: () => void;
 }
 
@@ -51,6 +51,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isLoggedIn = mounted && (Boolean(user) || isAuthenticated);
+  const openCreateRoomModal = useUIStore((s) => s.openCreateRoomModal);
 
   useEffect(() => {
     setMounted(true);
@@ -66,7 +67,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         router.prefetch('/tasks');
         router.prefetch('/analytics');
         router.prefetch('/settings');
-        router.prefetch('/rooms/create');
       } else {
         router.prefetch('/');
         router.prefetch('/login');
@@ -96,7 +96,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         title: 'Dashboard',
         subtitle: 'Overview of daily goal, streak, rooms, and tasks',
         icon: <LayoutDashboard className="w-4 h-4" aria-hidden="true" />,
-        shortcut: 'G D',
         action: () => router.push('/dashboard'),
       },
       {
@@ -105,7 +104,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         title: 'Study rooms',
         subtitle: 'Browse public rooms or join with an invite code',
         icon: <Timer className="w-4 h-4" aria-hidden="true" />,
-        shortcut: 'G R',
         action: () => router.push('/rooms'),
       },
       {
@@ -114,7 +112,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         title: 'My tasks',
         subtitle: 'Manage personal and shared room tasks',
         icon: <CheckSquare className="w-4 h-4" aria-hidden="true" />,
-        shortcut: 'G T',
         action: () => router.push('/tasks'),
       },
       {
@@ -123,7 +120,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         title: 'Analytics',
         subtitle: 'Focus trends, streaks, and session history',
         icon: <BarChart3 className="w-4 h-4" aria-hidden="true" />,
-        shortcut: 'G A',
         action: () => router.push('/analytics'),
       },
       {
@@ -132,7 +128,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         title: 'Settings',
         subtitle: 'Profile, daily goal, audio cues, and security',
         icon: <Settings className="w-4 h-4" aria-hidden="true" />,
-        shortcut: 'G S',
         action: () => router.push('/settings'),
       },
       {
@@ -141,8 +136,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         title: 'New study room',
         subtitle: 'Configure Pomodoro intervals and access',
         icon: <Plus className="w-4 h-4" aria-hidden="true" />,
-        shortcut: 'C R',
-        action: () => router.push('/rooms/create'),
+        action: () => openCreateRoomModal(),
       },
     ];
 
@@ -153,7 +147,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         title: 'Home',
         subtitle: 'Return to the StudyFlow overview page',
         icon: <Home className="w-4 h-4" aria-hidden="true" />,
-        shortcut: 'G H',
         action: () => router.push('/'),
       },
       {
@@ -162,7 +155,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         title: 'Sign in',
         subtitle: 'Access your study rooms, timers, and tasks',
         icon: <LogIn className="w-4 h-4" aria-hidden="true" />,
-        shortcut: 'G L',
         action: () => router.push('/login'),
       },
       {
@@ -171,7 +163,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         title: 'Create account',
         subtitle: 'Start tracking synchronized study sessions',
         icon: <UserPlus className="w-4 h-4" aria-hidden="true" />,
-        shortcut: 'G C',
         action: () => router.push('/register'),
       },
     ];
@@ -188,7 +179,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
           ) : (
             <Moon className="w-4 h-4" aria-hidden="true" />
           ),
-        shortcut: 'T',
         action: () => toggleTheme(),
       },
       {
@@ -204,7 +194,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     return isLoggedIn
       ? [...authCommands, ...sharedCommands]
       : [...guestCommands, ...sharedCommands];
-  }, [isLoggedIn, router, theme, toggleTheme]);
+  }, [isLoggedIn, router, theme, toggleTheme, openCreateRoomModal]);
 
   const filteredCommands = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -403,11 +393,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    {command.shortcut && (
-                      <kbd className="hidden sm:inline-block px-1.5 py-0.5 text-xs font-measured text-foreground-muted bg-surface-subtle border border-border rounded-[4px] leading-none">
-                        {command.shortcut}
-                      </kbd>
-                    )}
                     <ArrowRight
                       aria-hidden="true"
                       className={cn(

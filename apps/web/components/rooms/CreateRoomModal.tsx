@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -42,6 +42,7 @@ interface CreateRoomModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: (room: StudyRoom) => void;
+  room?: StudyRoom | null;
 }
 
 interface Preset {
@@ -96,7 +97,9 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  room,
 }) => {
+  const isEditMode = Boolean(room);
   const router = useRouter();
   const [activePreset, setActivePreset] = useState<string>('classic');
   const [showCustomIntervals, setShowCustomIntervals] = useState<boolean>(false);
@@ -127,6 +130,53 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
   const longBreakMinutes = Number(watch('longBreakMinutes')) || 15;
   const cyclesBeforeLongBreak = Number(watch('cyclesBeforeLongBreak')) || 4;
   const roomName = String(watch('name') || '');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (room) {
+      const focusMins = Math.max(1, Math.round(room.focusDuration / 60));
+      const shortMins = Math.max(1, Math.round(room.shortBreakDuration / 60));
+      const longMins = Math.max(1, Math.round(room.longBreakDuration / 60));
+      const cycles = room.cyclesBeforeLongBreak || 4;
+
+      reset({
+        name: room.name,
+        description: room.description || '',
+        isPrivate: room.isPrivate,
+        focusMinutes: focusMins,
+        shortBreakMinutes: shortMins,
+        longBreakMinutes: longMins,
+        cyclesBeforeLongBreak: cycles,
+      });
+
+      const matchedPreset = PRESETS.find(
+        (p) =>
+          p.focus === focusMins &&
+          p.shortBreak === shortMins &&
+          p.longBreak === longMins &&
+          p.cycles === cycles
+      );
+      if (matchedPreset) {
+        setActivePreset(matchedPreset.id);
+        setShowCustomIntervals(false);
+      } else {
+        setActivePreset('custom');
+        setShowCustomIntervals(true);
+      }
+    } else {
+      reset({
+        name: '',
+        description: '',
+        isPrivate: false,
+        focusMinutes: 25,
+        shortBreakMinutes: 5,
+        longBreakMinutes: 15,
+        cyclesBeforeLongBreak: 4,
+      });
+      setActivePreset('classic');
+      setShowCustomIntervals(false);
+    }
+  }, [isOpen, room, reset]);
 
   // Calculate full cycle duration block
   const cycleSummary = useMemo(() => {
@@ -164,7 +214,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     try {
       const payload = {
         name: data.name,
-        description: data.description || undefined,
+        description: isEditMode ? (data.description ?? '') : (data.description || undefined),
         isPrivate: data.isPrivate,
         focusDuration: data.focusMinutes * 60,
         shortBreakDuration: data.shortBreakMinutes * 60,
@@ -172,24 +222,38 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
         cyclesBeforeLongBreak: data.cyclesBeforeLongBreak,
       };
 
-      const room = await apiRequest<StudyRoom>('/rooms', {
+      if (isEditMode && room) {
+        const updated = await apiRequest<StudyRoom>(`/rooms/${room.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+
+        invalidateApiCache('/rooms');
+        invalidateApiCache(`/rooms/${room.id}`);
+        toast.success(`Study Room "${updated.name}" updated!`);
+        onClose();
+        onSuccess?.(updated);
+        return;
+      }
+
+      const created = await apiRequest<StudyRoom>('/rooms', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
 
       invalidateApiCache('/rooms');
       triggerConfetti();
-      toast.success(`Study Room "${room.name}" created!`);
+      toast.success(`Study Room "${created.name}" created!`);
       reset();
       onClose();
 
       if (onSuccess) {
-        onSuccess(room);
+        onSuccess(created);
       } else {
-        router.push(`/rooms/${room.id}`);
+        router.push(`/rooms/${created.id}`);
       }
     } catch (err: any) {
-      toast.error(err.message || 'Failed to create room');
+      toast.error(err.message || (isEditMode ? 'Failed to update room' : 'Failed to create room'));
     }
   };
 
@@ -204,8 +268,12 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Create Study Room"
-      description="Configure synchronized Pomodoro workspace, intervals, and privacy."
+      title={isEditMode ? 'Edit Study Room' : 'Create Study Room'}
+      description={
+        isEditMode
+          ? 'Update room details, Pomodoro intervals, or privacy settings.'
+          : 'Configure synchronized Pomodoro workspace, intervals, and privacy.'
+      }
       headerIcon={<Timer className="w-4 h-4 text-accent" />}
       className="max-w-lg p-4 sm:p-5"
     >
@@ -508,7 +576,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
             <kbd className="px-1 py-0.5 text-[9px] font-mono bg-surface-subtle border border-border/80 rounded">
               ⌘↵
             </kbd>
-            <span>launch</span>
+            <span>{isEditMode ? 'save' : 'launch'}</span>
           </span>
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -529,7 +597,7 @@ export const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               className="h-8 px-4 text-xs font-semibold shadow-xs shadow-accent/25 gap-1.5"
             >
               <Sparkles className="w-3 h-3" />
-              <span>Launch Room</span>
+              <span>{isEditMode ? 'Save Changes' : 'Launch Room'}</span>
             </Button>
           </div>
         </div>

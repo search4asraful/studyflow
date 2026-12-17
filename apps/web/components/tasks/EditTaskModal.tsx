@@ -6,12 +6,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { AssigneePicker } from './AssigneePicker';
 import { RoomMember, Task, TASK_PRIORITIES, TASK_STATUSES } from '@studyflow/shared';
 import {
   Pencil,
   Sparkles,
   Calendar,
-  User,
   Flag,
   Layers,
 } from 'lucide-react';
@@ -35,6 +35,7 @@ const editTaskFormSchema = z.object({
     TASK_STATUSES.COMPLETED,
   ]),
   assigneeId: z.string().optional().nullable(),
+  assigneeIds: z.array(z.string()).optional(),
   dueDate: z.string().optional().nullable(),
 });
 
@@ -46,6 +47,7 @@ export interface EditTaskModalProps {
   onSubmit: (taskId: string, updates: Partial<Task>) => void;
   task: Task | null;
   members?: RoomMember[];
+  canAssignMultiple?: boolean;
 }
 
 const PRIORITY_OPTIONS = [
@@ -100,6 +102,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
   onSubmit,
   task,
   members = [],
+  canAssignMultiple = false,
 }) => {
   const authUser = useAuthStore((s) => s.user);
   const {
@@ -117,6 +120,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
       priority: 'MEDIUM',
       status: 'TODO',
       assigneeId: '',
+      assigneeIds: [],
       dueDate: '',
     },
   });
@@ -124,6 +128,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
   const selectedPriority = watch('priority');
   const selectedStatus = watch('status');
   const selectedDueDate = watch('dueDate');
+  const selectedAssigneeIds = watch('assigneeIds') || [];
   const titleValue = watch('title') || '';
 
   useEffect(() => {
@@ -137,12 +142,22 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
         }
       }
 
+      const existingIds =
+        task.assigneeIds && task.assigneeIds.length > 0
+          ? task.assigneeIds
+          : task.assignees && task.assignees.length > 0
+            ? task.assignees.map((u) => u.id)
+            : task.assigneeId
+              ? [task.assigneeId]
+              : [];
+
       reset({
         title: task.title || '',
         description: task.description || '',
         priority: task.priority || 'MEDIUM',
         status: task.status || 'TODO',
-        assigneeId: task.assigneeId || '',
+        assigneeId: existingIds[0] || '',
+        assigneeIds: existingIds,
         dueDate: formattedDate,
       });
     }
@@ -160,12 +175,15 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
   const onFormSubmit = (data: EditTaskFormData) => {
     if (!task) return;
 
+    const ids = data.assigneeIds ?? (data.assigneeId ? [data.assigneeId] : []);
+
     onSubmit(task.id, {
       title: data.title,
       description: data.description ? data.description : null,
       priority: data.priority,
       status: data.status,
-      assigneeId: data.assigneeId ? data.assigneeId : null,
+      assigneeId: ids[0] || null,
+      assigneeIds: ids,
       dueDate: data.dueDate ? new Date(data.dueDate).toISOString() : null,
     });
     onClose();
@@ -204,7 +222,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
             <span
               className={cn(
                 'text-[9px] font-mono',
-                titleValue.length > 100 ? 'text-amber-400' : 'text-foreground-muted'
+                titleValue.length > 100 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground-muted'
               )}
             >
               {titleValue.length}/120
@@ -220,7 +238,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
             )}
           />
           {errors.title && (
-            <p className="text-[10px] font-medium text-rose-400">{errors.title.message}</p>
+            <p className="text-[10px] font-medium text-rose-600 dark:text-rose-400">{errors.title.message}</p>
           )}
         </div>
 
@@ -300,38 +318,25 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
         </div>
 
         {/* Assignee & Due Date Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className={cn('grid gap-2.5', canAssignMultiple && members.length > 0 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2')}>
           {/* Assignee */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-foreground-secondary flex items-center gap-1">
-              <User className="w-3 h-3 text-accent" />
-              <span>Assignee</span>
-            </label>
-            <select
-              {...register('assigneeId')}
-              className="input-base bg-surface-subtle text-foreground text-xs py-1.5 px-2.5 rounded-lg border-border/80 h-8"
-            >
-              <option value="" className="bg-surface text-foreground-muted">
-                Unassigned
-              </option>
-              {authUser && !members.some((m) => m.userId === authUser.id) && (
-                <option value={authUser.id} className="bg-surface text-foreground font-semibold">
-                  {authUser.name} (You)
-                </option>
-              )}
-              {members.length > 0 ? (
-                members.map((m) => (
-                  <option key={m.userId} value={m.userId} className="bg-surface text-foreground">
-                    {m.user.name} {m.userId === authUser?.id ? '(You)' : `(${m.role.toLowerCase()})`}
-                  </option>
-                ))
-              ) : task.assignee && task.assignee.id !== authUser?.id ? (
-                <option value={task.assignee.id} className="bg-surface text-foreground">
-                  {task.assignee.name} (Current)
-                </option>
-              ) : null}
-            </select>
-          </div>
+          <AssigneePicker
+            members={members}
+            selectedIds={selectedAssigneeIds}
+            onChange={(ids) => {
+              setValue('assigneeIds', ids);
+              setValue('assigneeId', ids[0] || '');
+            }}
+            canAssignMultiple={canAssignMultiple}
+            currentUser={authUser}
+            fallbackAssignees={
+              task.assignees && task.assignees.length > 0
+                ? task.assignees
+                : task.assignee
+                  ? [task.assignee]
+                  : []
+            }
+          />
 
           {/* Due Date with Quick Chips */}
           <div className="space-y-1">
@@ -362,7 +367,7 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setQuickDate(null)}
-                      className="text-rose-400 hover:text-rose-300 transition-colors"
+                      className="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 transition-colors"
                     >
                       Clear
                     </button>

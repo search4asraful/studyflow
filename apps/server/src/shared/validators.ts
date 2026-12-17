@@ -89,6 +89,7 @@ export const createTaskSchema = z.object({
     TASK_STATUSES.COMPLETED,
   ]).default(TASK_STATUSES.TODO),
   assigneeId: z.string().uuid().optional().nullable(),
+  assigneeIds: z.array(z.string().uuid()).max(50).optional(),
   dueDate: z.string().datetime().optional().nullable(),
   position: z.number().int().optional().default(0),
 });
@@ -109,6 +110,7 @@ export const updateTaskSchema = z.object({
     TASK_STATUSES.COMPLETED,
   ]).optional(),
   assigneeId: z.string().uuid().optional().nullable(),
+  assigneeIds: z.array(z.string().uuid()).max(50).optional(),
   dueDate: z.string().datetime().optional().nullable(),
   position: z.number().int().optional(),
 });

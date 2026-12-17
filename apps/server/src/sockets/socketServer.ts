@@ -4,11 +4,12 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { parseCookie } from 'cookie';
 import { env } from '../config/env';
-import { corsOriginValidator } from '../config/cors';
+import { corsOriginValidator, isAllowedOrigin } from '../config/cors';
 import { prisma } from '../config/prisma';
 import { TimerService } from '../services/timerService';
 import { TaskService } from '../services/taskService';
 import { RoomService } from '../services/roomService';
+import { AuthService } from '../services/authService';
 import { RoomActivityService } from '../services/activityMemory';
 import {
   SOCKET_EVENTS,
@@ -58,6 +59,20 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
       credentials: true,
       methods: ['GET', 'POST'],
     },
+    allowRequest: (req, callback) => {
+      const origin = req.headers.origin;
+      if (origin) {
+        return callback(null, isAllowedOrigin(origin));
+      }
+      // Reject cookie-authenticated browser WebSocket upgrades that omit Origin
+      if (req.headers.cookie) {
+        const parsedCookies = parseCookie(req.headers.cookie);
+        if (parsedCookies.access_token) {
+          return callback('Origin header required for cookie-authenticated WebSocket', false);
+        }
+      }
+      return callback(null, true);
+    },
     maxHttpBufferSize: 1e5, // 100 KB max message size
     pingInterval: 10000,
     pingTimeout: 5000,
@@ -68,6 +83,7 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
   TaskService.setSocketServer(io);
   RoomActivityService.setSocketServer(io);
   RoomService.setSocketServer(io);
+  AuthService.setSocketServer(io);
 
   // Authentication Middleware
   io.use(async (socket: Socket, next) => {
@@ -89,7 +105,7 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
 
       const decoded = jwt.verify(token, env.JWT_SECRET, {
         algorithms: ['HS256'],
-      }) as Partial<{ userId: string; email: string }>;
+      }) as Partial<{ userId: string; email: string; tokenVersion: number }>;
 
       if (typeof decoded.userId !== 'string' || !decoded.userId) {
         return next(new Error('Authentication error: Invalid token'));
@@ -103,6 +119,7 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
           name: true,
           avatarUrl: true,
           bio: true,
+          tokenVersion: true,
           createdAt: true,
         },
       });
@@ -111,8 +128,16 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
         return next(new Error('Authentication error: User not found'));
       }
 
+      if (typeof decoded.tokenVersion !== 'number' || decoded.tokenVersion !== user.tokenVersion) {
+        return next(new Error('Authentication error: Token revoked'));
+      }
+
       socket.data.user = {
-        ...user,
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        bio: user.bio,
         createdAt: user.createdAt.toISOString(),
       };
       socket.data.joinedRooms = new Set<string>();
@@ -161,7 +186,7 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
 
       try {
         // Verify or auto-join member (always resolve to canonical room ID)
-        const roomDetails = await RoomService.getRoomDetails(roomId, user.id);
+        const roomDetails = await RoomService.getRoomDetails(roomId, user.id, true);
         const resolvedRoomId = roomDetails.room.id;
         const isAlreadyJoined = socket.data.joinedRooms.has(resolvedRoomId);
 
@@ -179,7 +204,7 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
         // Only broadcast if the user was not already in this room on this socket connection
         if (!isAlreadyJoined) {
           socket.to(`room:${resolvedRoomId}`).emit(SOCKET_EVENTS.SERVER.ROOM_PARTICIPANT_JOINED, {
-            user,
+            user: { ...user, email: '' },
             roomId: resolvedRoomId,
             timestamp: new Date().toISOString(),
           });
@@ -241,12 +266,12 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
           roomId: targetRoomId,
         });
 
-        // Broadcast live ephemeral participant leave activity
+        // Broadcast live ephemeral participant offline activity
         RoomActivityService.broadcastActivity(targetRoomId, {
           userId: user.id,
           userName: user.name,
-          action: 'MEMBER_LEFT',
-          details: `${user.name} left the room`,
+          action: 'MEMBER_OFFLINE',
+          details: `${user.name} went offline`,
         });
 
         if (TimerService.getActiveParticipants(targetRoomId).length === 0) {
@@ -563,12 +588,12 @@ export function setupSocketServer(httpServer: HttpServer): SocketIOServer {
           roomId,
         });
 
-        // Broadcast live ephemeral participant leave activity
+        // Broadcast live ephemeral participant offline activity
         RoomActivityService.broadcastActivity(roomId, {
           userId: user.id,
           userName: user.name,
-          action: 'MEMBER_LEFT',
-          details: `${user.name} left the room`,
+          action: 'MEMBER_OFFLINE',
+          details: `${user.name} went offline`,
         });
 
         if (TimerService.getActiveParticipants(roomId).length === 0) {

@@ -40,7 +40,7 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
   className = '',
   activeTaskTitle,
   onCompleteActiveTask,
-  onClearActiveTask,
+  onClearActiveTask: _onClearActiveTask,
 }) => {
   // Authoritative Timer Store
   const storeDisplaySeconds = useTimerStore((s) => s.displaySeconds);
@@ -437,7 +437,7 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
       {isZenMode &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-50 bg-[#07111e] text-foreground flex flex-col items-center justify-between p-6 sm:p-12 animate-in fade-in duration-200">
+          <div className="fixed inset-0 z-50 bg-canvas text-foreground flex flex-col items-center justify-between p-6 sm:p-12 animate-in fade-in duration-200">
             {/* Zen Header */}
             <div className="flex items-center justify-between w-full max-w-4xl">
               <div className="flex items-center gap-2.5">
@@ -447,10 +447,10 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
                   className="w-10 h-10 rounded-xl object-contain"
                 />
                 <div>
-                  <h2 className="text-sm font-bold text-white tracking-tight">
+                  <h2 className="text-sm font-bold text-foreground tracking-tight">
                     {room?.name || 'Study Room'}
                   </h2>
-                  <span className="text-[10px] font-mono text-white/50 uppercase tracking-widest">
+                  <span className="text-[10px] font-mono text-foreground-muted uppercase tracking-widest">
                     Zen Focus
                   </span>
                 </div>
@@ -458,7 +458,7 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
 
               <button
                 onClick={() => setIsZenMode(false)}
-                className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer"
+                className="p-2.5 rounded-xl bg-surface-subtle hover:bg-surface-elevated border border-border/80 text-foreground-secondary hover:text-foreground transition-all cursor-pointer"
                 title="Exit Zen Mode (Esc)"
               >
                 <Minimize2 className="w-5 h-5" />
@@ -467,17 +467,17 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
 
             {/* Giant Zen Digits */}
             <div className="flex flex-col items-center justify-center text-center my-auto">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white/90 text-xs font-mono tracking-widest uppercase mb-4">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-subtle border border-border/80 text-foreground-secondary text-xs font-mono tracking-widest uppercase mb-4">
                 <span className={cn('w-2 h-2 rounded-full', currentPhaseConfig.dotClass)} />
                 <span>{currentPhaseConfig.name}</span>
               </span>
 
-              <div className="text-6xl sm:text-7xl md:text-8xl font-mono font-light tracking-tight tabular-nums text-white drop-shadow-2xl my-2">
+              <div className="text-6xl sm:text-7xl md:text-8xl font-mono font-light tracking-tight tabular-nums text-foreground my-2">
                 {formatTimeRemaining(secondsRemaining)}
               </div>
 
               {activeTaskTitle && (
-                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 text-white/90 text-sm mt-3">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-surface-subtle border border-border/80 text-foreground text-sm mt-3">
                   <Target className="w-4 h-4 text-accent" />
                   <span>{activeTaskTitle}</span>
                 </div>
@@ -494,13 +494,13 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
                         ? 'bg-accent scale-125 shadow-lg shadow-accent/50'
                         : i + 1 < currentCycle
                         ? 'bg-accent/70'
-                        : 'bg-white/20'
+                        : 'bg-border'
                     )}
                   />
                 ))}
               </div>
 
-              <span className="text-xs font-mono uppercase tracking-widest text-white/50 mt-3">
+              <span className="text-xs font-mono uppercase tracking-widest text-foreground-muted mt-3">
                 Interval {currentCycle} of {cyclesTotal}
               </span>
 
@@ -521,7 +521,7 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
 
                   <button
                     onClick={handleSkipPhase}
-                    className="p-3 rounded-full bg-white/10 hover:bg-white/20 text-white transition-all cursor-pointer"
+                    className="p-3 rounded-full bg-surface-subtle hover:bg-surface-elevated border border-border/80 text-foreground-secondary hover:text-foreground transition-all cursor-pointer"
                     title="Skip (S)"
                   >
                     <SkipForward className="w-5 h-5" />
@@ -531,7 +531,7 @@ export const PomodoroTimer: React.FC<PomodoroTimerProps> = ({
             </div>
 
             {/* Zen Footer */}
-            <div className="text-xs font-mono text-white/40 flex items-center gap-3">
+            <div className="text-xs font-mono text-foreground-muted flex items-center gap-3">
               <span>Space to toggle</span>
               <span>•</span>
               <span>S to skip</span>

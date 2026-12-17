@@ -121,7 +121,16 @@ export class AnalyticsService {
     // 5. Tasks Metrics
     const userTasks = await prisma.task.findMany({
       where: {
-        OR: [{ assigneeId: userId }, { createdById: userId }],
+        room: {
+          members: {
+            some: { userId },
+          },
+        },
+        OR: [
+          { assigneeId: userId },
+          { assignees: { some: { userId } } },
+          { createdById: userId },
+        ],
       },
     });
 

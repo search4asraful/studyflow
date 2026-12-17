@@ -15,6 +15,7 @@ import { apiRequest } from '../lib/api';
 export function useRoomSocket(roomId: string | undefined) {
   const setRoomState = useRoomStore((s) => s.setRoomState);
   const addMember = useRoomStore((s) => s.addMember);
+  const removeMember = useRoomStore((s) => s.removeMember);
   const updateMemberOnlineStatus = useRoomStore((s) => s.updateMemberOnlineStatus);
   const updateMemberRole = useRoomStore((s) => s.updateMemberRole);
   const addTask = useRoomStore((s) => s.addTask);
@@ -83,8 +84,14 @@ export function useRoomSocket(roomId: string | undefined) {
       setLoading(true);
     }
 
-    // Parallel fast REST fetch for initial room data
+    // Parallel fast REST fetch for initial room data (explicitly join public rooms via POST on 403)
     apiRequest<any>(`/rooms/${roomId}`)
+      .catch(async (err) => {
+        if (err?.statusCode === 403 || err?.status === 403) {
+          return apiRequest<any>(`/rooms/${roomId}/join`, { method: 'POST' });
+        }
+        throw err;
+      })
       .then((payload) => {
         if (!isSubscribed || isLeavingRef.current) return;
         if (payload) {
@@ -148,8 +155,12 @@ export function useRoomSocket(roomId: string | undefined) {
       toast.info(`${data.user.name} joined the room`);
     };
 
-    const onParticipantLeft = (data: { userId: string; userName: string }) => {
-      updateMemberOnlineStatus(data.userId, false);
+    const onParticipantLeft = (data: { userId: string; userName: string; removed?: boolean }) => {
+      if (data.removed) {
+        removeMember(data.userId);
+      } else {
+        updateMemberOnlineStatus(data.userId, false);
+      }
     };
 
     const onTaskCreated = (task: Task) => {
@@ -195,6 +206,15 @@ export function useRoomSocket(roomId: string | undefined) {
       window.location.href = '/rooms';
     };
 
+    const onRoomUpdated = (data: { room: any; timerState?: AuthoritativeTimerState }) => {
+      if (data?.room) {
+        useRoomStore.getState().updateRoom(data.room);
+      }
+      if (data?.timerState) {
+        syncAuthoritativeState(data.timerState);
+      }
+    };
+
     socket.on(SOCKET_EVENTS.SERVER.ROOM_STATE, onRoomState);
     socket.on(SOCKET_EVENTS.SERVER.TIMER_STATE, onTimerState);
     socket.on(SOCKET_EVENTS.SERVER.TIMER_TICK, onTimerTick);
@@ -207,6 +227,7 @@ export function useRoomSocket(roomId: string | undefined) {
     socket.on(SOCKET_EVENTS.SERVER.ROOM_ACTIVITY, onRoomActivity);
     socket.on(SOCKET_EVENTS.SERVER.MEMBER_ROLE_UPDATED, onMemberRoleUpdated);
     socket.on(SOCKET_EVENTS.SERVER.ROOM_ERROR, onRoomError);
+    socket.on(SOCKET_EVENTS.SERVER.ROOM_UPDATED, onRoomUpdated);
     socket.on(SOCKET_EVENTS.SERVER.ROOM_DELETED, onRoomDeleted);
 
     // Local 1s countdown ticker for buttery-smooth client experience
@@ -281,6 +302,7 @@ export function useRoomSocket(roomId: string | undefined) {
       socket.off(SOCKET_EVENTS.SERVER.ROOM_ACTIVITY, onRoomActivity);
       socket.off(SOCKET_EVENTS.SERVER.MEMBER_ROLE_UPDATED, onMemberRoleUpdated);
       socket.off(SOCKET_EVENTS.SERVER.ROOM_ERROR, onRoomError);
+      socket.off(SOCKET_EVENTS.SERVER.ROOM_UPDATED, onRoomUpdated);
       socket.off(SOCKET_EVENTS.SERVER.ROOM_DELETED, onRoomDeleted);
 
       isSubscribed = false;
@@ -294,6 +316,7 @@ export function useRoomSocket(roomId: string | undefined) {
     setLoading,
     clearRoom,
     addMember,
+    removeMember,
     updateMemberOnlineStatus,
     updateMemberRole,
     addTask,
@@ -569,12 +592,12 @@ export function useRoomSocket(roomId: string | undefined) {
     if (localTickerRef.current) clearInterval(localTickerRef.current);
     if (heartbeatRef.current) clearInterval(heartbeatRef.current);
 
+    await apiRequest(`/rooms/${roomId}/leave`, { method: 'POST' });
+
     const socket = getSocket();
     if (socket.connected) {
       socket.emit(SOCKET_EVENTS.CLIENT.ROOM_LEAVE, { roomId });
     }
-
-    await apiRequest(`/rooms/${roomId}/leave`, { method: 'POST' });
   }, [roomId]);
 
   return {

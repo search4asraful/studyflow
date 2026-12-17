@@ -17,8 +17,8 @@ export function getAllowedOrigins(): string[] {
     ...configured,
   ];
 
-  // Only allow localhost dev origins outside production
-  if (env.NODE_ENV !== 'production') {
+  // Only allow localhost dev origins when explicitly enabled (local dev/test)
+  if (env.ALLOW_LOCALHOST_ORIGINS) {
     origins.push('http://localhost:3000', 'http://127.0.0.1:3000');
   }
 

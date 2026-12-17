@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import type { Server as SocketIOServer } from 'socket.io';
 import { prisma } from '../config/prisma';
 import { env } from '../config/env';
 import { BadRequestError, UnauthorizedError, NotFoundError } from '../utils/errors';
@@ -13,8 +14,23 @@ import {
 } from '../shared';
 
 export class AuthService {
-  static createToken(userId: string, email: string): string {
-    return jwt.sign({ userId, email }, env.JWT_SECRET, {
+  private static io: SocketIOServer | null = null;
+
+  static setSocketServer(io: SocketIOServer) {
+    this.io = io;
+  }
+
+  private static disconnectUserSockets(userId: string) {
+    if (!this.io) return;
+    for (const socket of this.io.sockets.sockets.values()) {
+      if (socket.data?.user?.id === userId) {
+        socket.disconnect(true);
+      }
+    }
+  }
+
+  static createToken(userId: string, email: string, tokenVersion: number): string {
+    return jwt.sign({ userId, email, tokenVersion }, env.JWT_SECRET, {
       algorithm: 'HS256',
       expiresIn: '7d',
     });
@@ -52,6 +68,7 @@ export class AuthService {
         name: true,
         avatarUrl: true,
         bio: true,
+        tokenVersion: true,
         createdAt: true,
       },
     });
@@ -66,11 +83,15 @@ export class AuthService {
       },
     });
 
-    const token = this.createToken(user.id, user.email);
+    const token = this.createToken(user.id, user.email, user.tokenVersion);
 
     return {
       user: {
-        ...user,
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        bio: user.bio,
         createdAt: user.createdAt.toISOString(),
       },
       token,
@@ -96,7 +117,7 @@ export class AuthService {
       throw new UnauthorizedError('Invalid email or password');
     }
 
-    const token = this.createToken(user.id, user.email);
+    const token = this.createToken(user.id, user.email, user.tokenVersion);
 
     return {
       user: {
@@ -239,7 +260,19 @@ export class AuthService {
 
     await prisma.user.update({
       where: { id: userId },
-      data: { passwordHash },
+      data: {
+        passwordHash,
+        tokenVersion: { increment: 1 },
+      },
     });
+    this.disconnectUserSockets(userId);
+  }
+
+  static async revokeTokens(userId: string): Promise<void> {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { tokenVersion: { increment: 1 } },
+    });
+    this.disconnectUserSockets(userId);
   }
 }

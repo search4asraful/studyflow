@@ -93,6 +93,8 @@ export interface Task {
   priority: TaskPriority;
   assigneeId?: string | null;
   assignee?: SafeUser | null;
+  assigneeIds?: string[];
+  assignees?: SafeUser[];
   createdById: string;
   createdBy?: SafeUser;
   dueDate?: string | null;

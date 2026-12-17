@@ -13,6 +13,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
+import { useUIStore } from '../../stores/uiStore';
 import { cn } from '../../lib/utils';
 import { prefetchApi } from '../../lib/api';
 import { OnlineActivityStatus } from './OnlineActivityStatus';
@@ -21,6 +22,7 @@ export const Sidebar: React.FC = () => {
   const pathname = usePathname();
   const router = useRouter();
   const logout = useAuthStore((s) => s.logout);
+  const openCreateRoomModal = useUIStore((s) => s.openCreateRoomModal);
 
   const links = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -101,13 +103,14 @@ export const Sidebar: React.FC = () => {
       {/* Bottom section: Primary room action, quiet sign out, telemetry strip */}
       <div className="space-y-3 pt-4 border-t border-border-subtle">
         <div className="space-y-1">
-          <Link
-            href="/rooms/create"
-            className="w-full h-9 flex items-center justify-center gap-2 px-3 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-contrast text-sm font-medium border border-accent transition-[background-color,transform] duration-150 active:translate-y-px"
+          <button
+            type="button"
+            onClick={openCreateRoomModal}
+            className="w-full h-9 flex items-center justify-center gap-2 px-3 rounded-[6px] bg-accent hover:bg-accent-hover text-accent-contrast text-sm font-medium border border-accent transition-[background-color,transform] duration-150 active:translate-y-px cursor-pointer"
           >
             <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>New room</span>
-          </Link>
+          </button>
 
           <button
             onClick={() => logout()}

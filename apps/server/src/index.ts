@@ -19,7 +19,15 @@ const server = http.createServer(app);
 app.disable('x-powered-by');
 
 // Enable trust proxy for Render / reverse proxies (needed for secure cookies & rate-limit IP)
-app.set('trust proxy', 1);
+const trustProxyValue =
+  env.TRUST_PROXY === 'false'
+    ? false
+    : env.TRUST_PROXY === 'true'
+      ? true
+      : /^\d+$/.test(env.TRUST_PROXY)
+        ? parseInt(env.TRUST_PROXY, 10)
+        : env.TRUST_PROXY;
+app.set('trust proxy', trustProxyValue);
 
 // Standard HTTP security headers
 app.use((_req: Request, res: Response, next) => {
@@ -29,7 +37,7 @@ app.use((_req: Request, res: Response, next) => {
   res.setHeader('X-XSS-Protection', '0');
   res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  if (env.NODE_ENV === 'production') {
+  if (!env.IS_LOCAL_DEV) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   next();
@@ -61,7 +69,7 @@ app.use((req: Request, _res: Response, next) => {
     req.method === 'PATCH' ||
     req.method === 'DELETE';
 
-  if (isStateChanging && req.path.startsWith('/api') && req.cookies?.access_token) {
+  if (isStateChanging && req.path.toLowerCase().startsWith('/api') && req.cookies?.access_token) {
     const secFetchSite = req.headers['sec-fetch-site'];
     const origin = req.headers.origin;
     const referer = req.headers.referer;

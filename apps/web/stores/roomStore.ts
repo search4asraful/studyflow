@@ -19,6 +19,7 @@ interface RoomState {
   error: string | null;
 
   setRoomState: (payload: RoomStatePayload) => void;
+  updateRoom: (room: StudyRoom) => void;
   updateMemberOnlineStatus: (userId: string, isOnline: boolean) => void;
   addMember: (user: SafeUser) => void;
   removeMember: (userId: string) => void;
@@ -63,6 +64,11 @@ export const useRoomStore = create<RoomState>((set) => ({
       error: null,
     });
   },
+
+  updateRoom: (room) =>
+    set((state) => ({
+      room: state.room ? { ...state.room, ...room } : room,
+    })),
 
   updateMemberOnlineStatus: (userId, isOnline) =>
     set((state) => ({

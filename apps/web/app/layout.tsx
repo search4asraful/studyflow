@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Atkinson_Hyperlegible_Mono, Host_Grotesk } from 'next/font/google';
+import { JetBrains_Mono, Host_Grotesk } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'sonner';
 import { SingleTabGuard } from '../components/layout/SingleTabGuard';
@@ -12,7 +12,7 @@ const hostGrotesk = Host_Grotesk({
   adjustFontFallback: true,
 });
 
-const atkinsonMono = Atkinson_Hyperlegible_Mono({
+const atkinsonMono = JetBrains_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
   display: 'swap',

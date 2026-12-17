@@ -5,6 +5,23 @@ import { RoomActivityService } from './activityMemory';
 import { RoomRole, TaskStatus } from '@prisma/client';
 import type { Server as SocketIOServer } from 'socket.io';
 
+const USER_SELECT = {
+  id: true,
+  name: true,
+  avatarUrl: true,
+  bio: true,
+  createdAt: true,
+} as const;
+
+const TASK_INCLUDE = {
+  createdBy: { select: USER_SELECT },
+  assignee: { select: USER_SELECT },
+  assignees: {
+    include: { user: { select: USER_SELECT } },
+    orderBy: { assignedAt: 'asc' as const },
+  },
+} as const;
+
 export class TaskService {
   private static io: SocketIOServer | null = null;
 
@@ -12,7 +29,41 @@ export class TaskService {
     this.io = io;
   }
 
+  private static resolveAssigneeIds(input: {
+    assigneeId?: string | null;
+    assigneeIds?: string[];
+  }): string[] | undefined {
+    if (input.assigneeIds !== undefined) {
+      return Array.from(new Set(input.assigneeIds.filter(Boolean)));
+    }
+    if (input.assigneeId !== undefined) {
+      return input.assigneeId ? [input.assigneeId] : [];
+    }
+    return undefined;
+  }
+
+  private static canAssignMultiple(role: RoomRole): boolean {
+    return role === RoomRole.OWNER || role === RoomRole.MODERATOR;
+  }
+
   private static formatTask(t: any): Task {
+    const mappedAssignees =
+      t.assignees && t.assignees.length > 0
+        ? t.assignees.map((a: any) => ({
+            ...a.user,
+            email: '',
+            createdAt: a.user.createdAt.toISOString(),
+          }))
+        : t.assignee
+          ? [
+              {
+                ...t.assignee,
+                email: '',
+                createdAt: t.assignee.createdAt.toISOString(),
+              },
+            ]
+          : [];
+
     return {
       id: t.id,
       roomId: t.roomId,
@@ -20,17 +71,15 @@ export class TaskService {
       description: t.description,
       status: t.status as any,
       priority: t.priority as any,
-      assigneeId: t.assigneeId,
-      assignee: t.assignee
-        ? {
-            ...t.assignee,
-            createdAt: t.assignee.createdAt.toISOString(),
-          }
-        : null,
+      assigneeId: mappedAssignees[0]?.id ?? t.assigneeId ?? null,
+      assignee: mappedAssignees[0] ?? null,
+      assigneeIds: mappedAssignees.map((u: any) => u.id),
+      assignees: mappedAssignees,
       createdById: t.createdById,
       createdBy: t.createdBy
         ? {
             ...t.createdBy,
+            email: '',
             createdAt: t.createdBy.createdAt.toISOString(),
           }
         : undefined,
@@ -54,15 +103,25 @@ export class TaskService {
       throw new ForbiddenError('You must be a member of this room to create tasks');
     }
 
-    // Ensure assignee (if specified) belongs to the same room
-    if (input.assigneeId) {
-      const assigneeMember = await prisma.roomMember.findUnique({
+    const targetAssigneeIds = this.resolveAssigneeIds(input) ?? [];
+
+    if (targetAssigneeIds.length > 1 && !this.canAssignMultiple(membership.role)) {
+      throw new ForbiddenError(
+        'Only the room host or moderator can assign a task to multiple people'
+      );
+    }
+
+    // Ensure all assignees belong to the same room
+    if (targetAssigneeIds.length > 0) {
+      const assigneeMembers = await prisma.roomMember.findMany({
         where: {
-          roomId_userId: { roomId: input.roomId, userId: input.assigneeId },
+          roomId: input.roomId,
+          userId: { in: targetAssigneeIds },
         },
+        select: { userId: true },
       });
-      if (!assigneeMember) {
-        throw new ForbiddenError('Assignee must be a member of this room');
+      if (assigneeMembers.length !== targetAssigneeIds.length) {
+        throw new ForbiddenError('All assignees must be members of this room');
       }
     }
 
@@ -73,34 +132,29 @@ export class TaskService {
         description: input.description,
         status: input.status as TaskStatus,
         priority: input.priority as any,
-        assigneeId: input.assigneeId || null,
+        assigneeId: targetAssigneeIds[0] || null,
+        assignees:
+          targetAssigneeIds.length > 0
+            ? { create: targetAssigneeIds.map((uid) => ({ userId: uid })) }
+            : undefined,
         createdById: userId,
         dueDate: input.dueDate ? new Date(input.dueDate) : null,
         position: input.position ?? 0,
       },
-      include: {
-        createdBy: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            avatarUrl: true,
-            bio: true,
-            createdAt: true,
-          },
-        },
-        assignee: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            avatarUrl: true,
-            bio: true,
-            createdAt: true,
-          },
-        },
-      },
+      include: TASK_INCLUDE,
     });
+
+    const notifyTargets = targetAssigneeIds.filter((uid) => uid !== userId);
+    if (notifyTargets.length > 0) {
+      await prisma.notification.createMany({
+        data: notifyTargets.map((uid) => ({
+          userId: uid,
+          title: 'New Task Assigned',
+          message: `You were assigned to task: "${task.title}"`,
+          type: 'TASK_ASSIGNED',
+        })),
+      });
+    }
 
     // Broadcast live ephemeral room activity via socket (zero database writes)
     RoomActivityService.broadcastActivity(input.roomId, {
@@ -127,7 +181,10 @@ export class TaskService {
   ): Promise<Task> {
     const existing = await prisma.task.findUnique({
       where: { id: taskId },
-      include: { room: { include: { members: true } } },
+      include: {
+        room: { include: { members: true } },
+        assignees: true,
+      },
     });
 
     if (!existing) {
@@ -140,9 +197,13 @@ export class TaskService {
       throw new ForbiddenError('You are not a member of this room');
     }
 
+    const isAssignedToUser =
+      existing.assigneeId === userId ||
+      existing.assignees.some((a) => a.userId === userId);
+
     const canManage =
       existing.createdById === userId ||
-      existing.assigneeId === userId ||
+      isAssignedToUser ||
       userMember.role === RoomRole.OWNER ||
       userMember.role === RoomRole.MODERATOR;
 
@@ -150,7 +211,9 @@ export class TaskService {
     const isSelfClaimOnly =
       !canManage &&
       existing.assigneeId === null &&
+      existing.assignees.length === 0 &&
       input.assigneeId === userId &&
+      input.assigneeIds === undefined &&
       input.title === undefined &&
       input.description === undefined &&
       input.status === undefined &&
@@ -168,16 +231,28 @@ export class TaskService {
       );
     }
 
-    // Ensure new assignee (if specified) belongs to the same room
-    if (input.assigneeId) {
-      const isAssigneeMember = existing.room.members.some((m) => m.userId === input.assigneeId);
-      if (!isAssigneeMember) {
-        throw new ForbiddenError('Assignee must be a member of this room');
+    const targetAssigneeIds = this.resolveAssigneeIds(input);
+
+    if (targetAssigneeIds !== undefined) {
+      if (targetAssigneeIds.length > 1 && !this.canAssignMultiple(userMember.role)) {
+        throw new ForbiddenError(
+          'Only the room host or moderator can assign a task to multiple people'
+        );
+      }
+      const memberIds = new Set(existing.room.members.map((m) => m.userId));
+      const allValid = targetAssigneeIds.every((uid) => memberIds.has(uid));
+      if (!allValid) {
+        throw new ForbiddenError('All assignees must be members of this room');
       }
     }
 
     const oldStatus = existing.status;
-    const oldAssigneeId = existing.assigneeId;
+    const oldAssigneeIds =
+      existing.assignees.length > 0
+        ? existing.assignees.map((a) => a.userId)
+        : existing.assigneeId
+          ? [existing.assigneeId]
+          : [];
 
     const updated = await prisma.task.update({
       where: { id: taskId },
@@ -186,34 +261,23 @@ export class TaskService {
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.status ? { status: input.status as TaskStatus } : {}),
         ...(input.priority ? { priority: input.priority as any } : {}),
-        ...(input.assigneeId !== undefined ? { assigneeId: input.assigneeId } : {}),
+        ...(targetAssigneeIds !== undefined
+          ? {
+              assigneeId: targetAssigneeIds[0] ?? null,
+              assignees: {
+                deleteMany: {},
+                ...(targetAssigneeIds.length > 0
+                  ? { create: targetAssigneeIds.map((uid) => ({ userId: uid })) }
+                  : {}),
+              },
+            }
+          : {}),
         ...(input.dueDate !== undefined
           ? { dueDate: input.dueDate ? new Date(input.dueDate) : null }
           : {}),
         ...(input.position !== undefined ? { position: input.position } : {}),
       },
-      include: {
-        createdBy: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            avatarUrl: true,
-            bio: true,
-            createdAt: true,
-          },
-        },
-        assignee: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            avatarUrl: true,
-            bio: true,
-            createdAt: true,
-          },
-        },
-      },
+      include: TASK_INCLUDE,
     });
 
     // Check if status changed
@@ -235,16 +299,21 @@ export class TaskService {
       });
     }
 
-    // Check if assignee changed
-    if (input.assigneeId !== undefined && input.assigneeId !== oldAssigneeId && input.assigneeId) {
-      await prisma.notification.create({
-        data: {
-          userId: input.assigneeId,
-          title: 'New Task Assigned',
-          message: `You were assigned to task: "${updated.title}"`,
-          type: 'TASK_ASSIGNED',
-        },
-      });
+    // Notify newly added assignees
+    if (targetAssigneeIds !== undefined) {
+      const newlyAssigned = targetAssigneeIds.filter(
+        (uid) => !oldAssigneeIds.includes(uid) && uid !== userId
+      );
+      if (newlyAssigned.length > 0) {
+        await prisma.notification.createMany({
+          data: newlyAssigned.map((uid) => ({
+            userId: uid,
+            title: 'New Task Assigned',
+            message: `You were assigned to task: "${updated.title}"`,
+            type: 'TASK_ASSIGNED',
+          })),
+        });
+      }
     }
 
     const formatted = this.formatTask(updated);
@@ -306,35 +375,18 @@ export class TaskService {
   static async getUserTasks(userId: string): Promise<Task[]> {
     const tasks = await prisma.task.findMany({
       where: {
-        OR: [{ assigneeId: userId }, { createdById: userId }],
+        OR: [
+          { assigneeId: userId },
+          { assignees: { some: { userId } } },
+          { createdById: userId },
+        ],
         room: {
           members: {
             some: { userId },
           },
         },
       },
-      include: {
-        createdBy: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            avatarUrl: true,
-            bio: true,
-            createdAt: true,
-          },
-        },
-        assignee: {
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            avatarUrl: true,
-            bio: true,
-            createdAt: true,
-          },
-        },
-      },
+      include: TASK_INCLUDE,
       orderBy: [{ status: 'asc' }, { updatedAt: 'desc' }],
     });
 
@@ -352,7 +404,7 @@ export class TaskService {
       where: { id: taskId },
       include: {
         room: { include: { members: true } },
-        assignee: { select: { id: true, name: true } },
+        ...TASK_INCLUDE,
       },
     });
 
@@ -366,15 +418,21 @@ export class TaskService {
     }
 
     // If already assigned to this user, return as-is
-    if (existing.assigneeId === userId) {
+    if (
+      existing.assigneeId === userId ||
+      existing.assignees.some((a) => a.userId === userId)
+    ) {
       return this.formatTask(existing);
     }
 
     // Fast-fail if already assigned to someone else
-    if (existing.assigneeId && existing.assigneeId !== userId) {
-      throw new ConflictError(
-        `This task has already been claimed by ${existing.assignee?.name || 'another member'}`
-      );
+    if (
+      (existing.assigneeId && existing.assigneeId !== userId) ||
+      existing.assignees.length > 0
+    ) {
+      const firstAssigneeName =
+        existing.assignees[0]?.user?.name || existing.assignee?.name || 'another member';
+      throw new ConflictError(`This task has already been claimed by ${firstAssigneeName}`);
     }
 
     // Atomic CAS Update: Only update if assigneeId is still null
@@ -399,17 +457,18 @@ export class TaskService {
       );
     }
 
+    await prisma.taskAssignee
+      .upsert({
+        where: { taskId_userId: { taskId, userId } },
+        create: { taskId, userId },
+        update: {},
+      })
+      .catch(() => {});
+
     // Fetch the fully hydrated updated task
     const updated = await prisma.task.findUniqueOrThrow({
       where: { id: taskId },
-      include: {
-        createdBy: {
-          select: { id: true, email: true, name: true, avatarUrl: true, bio: true, createdAt: true },
-        },
-        assignee: {
-          select: { id: true, email: true, name: true, avatarUrl: true, bio: true, createdAt: true },
-        },
-      },
+      include: TASK_INCLUDE,
     });
 
     const claimingUser = updated.assignee;
@@ -437,6 +496,7 @@ export class TaskService {
       where: { id: taskId },
       include: {
         room: { include: { members: true } },
+        assignees: true,
       },
     });
 
@@ -449,27 +509,41 @@ export class TaskService {
       throw new ForbiddenError('You are not a member of this room');
     }
 
-    const canUnassign =
+    const isAssigned =
       existing.assigneeId === userId ||
+      existing.assignees.some((a) => a.userId === userId);
+    const isPrivileged =
       userMember.role === RoomRole.OWNER ||
       userMember.role === RoomRole.MODERATOR ||
       existing.createdById === userId;
 
-    if (!canUnassign) {
+    if (!isAssigned && !isPrivileged) {
       throw new ForbiddenError('Only the assignee, room host, or creator can unassign this task');
     }
 
+    // If a non-privileged assignee unassigns themselves from a multi-assignee task, only remove them
+    const remainingAssignees =
+      !isPrivileged && existing.assignees.length > 1
+        ? existing.assignees.filter((a) => a.userId !== userId)
+        : [];
+
     const updated = await prisma.task.update({
       where: { id: taskId },
-      data: { assigneeId: null },
-      include: {
-        createdBy: {
-          select: { id: true, email: true, name: true, avatarUrl: true, bio: true, createdAt: true },
-        },
-        assignee: {
-          select: { id: true, email: true, name: true, avatarUrl: true, bio: true, createdAt: true },
-        },
-      },
+      data:
+        remainingAssignees.length > 0
+          ? {
+              assigneeId: remainingAssignees[0].userId,
+              assignees: {
+                deleteMany: { userId },
+              },
+            }
+          : {
+              assigneeId: null,
+              assignees: {
+                deleteMany: {},
+              },
+            },
+      include: TASK_INCLUDE,
     });
 
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });

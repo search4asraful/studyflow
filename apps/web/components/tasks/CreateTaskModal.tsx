@@ -6,12 +6,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
+import { AssigneePicker } from './AssigneePicker';
 import { RoomMember, TASK_PRIORITIES, TASK_STATUSES } from '@studyflow/shared';
+import { useAuthStore } from '../../stores/authStore';
 import {
   CheckSquare,
   Sparkles,
   Calendar,
-  User,
   Flag,
   Layers,
   FolderOpen,
@@ -36,6 +37,7 @@ const taskFormSchema = z.object({
     TASK_STATUSES.COMPLETED,
   ]),
   assigneeId: z.string().optional().nullable(),
+  assigneeIds: z.array(z.string()).optional(),
   dueDate: z.string().optional().nullable(),
 });
 
@@ -47,6 +49,7 @@ interface CreateTaskModalProps {
   onSubmit: (data: TaskFormData) => void;
   members?: RoomMember[];
   rooms?: { id: string; name: string }[];
+  canAssignMultiple?: boolean;
 }
 
 const PRIORITY_OPTIONS = [
@@ -101,7 +104,9 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   onSubmit,
   members = [],
   rooms,
+  canAssignMultiple = false,
 }) => {
+  const authUser = useAuthStore((s) => s.user);
   const {
     register,
     handleSubmit,
@@ -118,6 +123,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
       priority: 'MEDIUM',
       status: 'TODO',
       assigneeId: null,
+      assigneeIds: [],
       dueDate: '',
     },
   });
@@ -125,6 +131,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   const selectedPriority = watch('priority');
   const selectedStatus = watch('status');
   const selectedDueDate = watch('dueDate');
+  const selectedAssigneeIds = watch('assigneeIds') || [];
   const titleValue = watch('title') || '';
 
   const setQuickDate = (daysFromNow: number | null) => {
@@ -137,10 +144,17 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
   };
 
   const onFormSubmit = (data: TaskFormData) => {
+    const ids = data.assigneeIds && data.assigneeIds.length > 0
+      ? data.assigneeIds
+      : data.assigneeId
+        ? [data.assigneeId]
+        : [];
+
     onSubmit({
       ...data,
       dueDate: data.dueDate ? new Date(data.dueDate).toISOString() : null,
-      assigneeId: data.assigneeId || null,
+      assigneeId: ids[0] || null,
+      assigneeIds: ids,
     });
     reset();
     onClose();
@@ -197,7 +211,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             <span
               className={cn(
                 'text-[9px] font-mono',
-                titleValue.length > 100 ? 'text-amber-400' : 'text-foreground-muted'
+                titleValue.length > 100 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground-muted'
               )}
             >
               {titleValue.length}/120
@@ -213,7 +227,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
             )}
           />
           {errors.title && (
-            <p className="text-[10px] font-medium text-rose-400">{errors.title.message}</p>
+            <p className="text-[10px] font-medium text-rose-600 dark:text-rose-400">{errors.title.message}</p>
           )}
         </div>
 
@@ -293,27 +307,18 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
         </div>
 
         {/* Assignee & Due Date Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div className={cn('grid gap-2.5', canAssignMultiple && members.length > 0 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2')}>
           {/* Assignee */}
-          <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-foreground-secondary flex items-center gap-1">
-              <User className="w-3 h-3 text-accent" />
-              <span>Assignee</span>
-            </label>
-            <select
-              {...register('assigneeId')}
-              className="input-base bg-surface-subtle text-foreground text-xs py-1.5 px-2.5 rounded-lg border-border/80 h-8"
-            >
-              <option value="" className="bg-surface text-foreground-muted">
-                Unassigned
-              </option>
-              {members.map((m) => (
-                <option key={m.userId} value={m.userId} className="bg-surface text-foreground">
-                  {m.user.name} ({m.role.toLowerCase()})
-                </option>
-              ))}
-            </select>
-          </div>
+          <AssigneePicker
+            members={members}
+            selectedIds={selectedAssigneeIds}
+            onChange={(ids) => {
+              setValue('assigneeIds', ids);
+              setValue('assigneeId', ids[0] || null);
+            }}
+            canAssignMultiple={canAssignMultiple}
+            currentUser={authUser}
+          />
 
           {/* Due Date with Quick Chips */}
           <div className="space-y-1">
@@ -344,7 +349,7 @@ export const CreateTaskModal: React.FC<CreateTaskModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setQuickDate(null)}
-                      className="text-rose-400 hover:text-rose-300 transition-colors"
+                      className="text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 transition-colors"
                     >
                       Clear
                     </button>

@@ -8,7 +8,8 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../../../.env') });
 
 const nodeEnv = process.env.NODE_ENV || 'development';
-const isProd = nodeEnv === 'production';
+const isLocalDev = nodeEnv === 'development' || nodeEnv === 'test';
+const isProd = !isLocalDev;
 
 const INSECURE_DEFAULT_SECRETS = new Set([
   'studyflow_default_secret_key_change_me',
@@ -53,13 +54,23 @@ if (
   process.env.DATABASE_URL = databaseUrl;
 }
 
+const cookieSameSiteRaw = process.env.COOKIE_SAME_SITE?.trim().toLowerCase();
+const cookieSameSite: 'lax' | 'strict' | 'none' =
+  cookieSameSiteRaw === 'none' || cookieSameSiteRaw === 'strict' || cookieSameSiteRaw === 'lax'
+    ? cookieSameSiteRaw
+    : 'lax';
+
 export const env = {
   PORT: parseInt(process.env.PORT || '4000', 10),
   NODE_ENV: nodeEnv,
+  IS_LOCAL_DEV: isLocalDev,
   DATABASE_URL: databaseUrl,
   JWT_SECRET: resolveSecret('JWT_SECRET', process.env.JWT_SECRET),
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   COOKIE_SECRET: resolveSecret('COOKIE_SECRET', process.env.COOKIE_SECRET),
+  COOKIE_SAME_SITE: cookieSameSite,
+  TRUST_PROXY: process.env.TRUST_PROXY?.trim() || '1',
   FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:3000',
   ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS || '',
+  ALLOW_LOCALHOST_ORIGINS: process.env.ALLOW_LOCALHOST_ORIGINS === 'true' || isLocalDev,
 };

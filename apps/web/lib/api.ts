@@ -1,4 +1,5 @@
 import { broadcastLogout } from './tabSync';
+import { invalidateApiCache } from './cache';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api';
 
@@ -31,8 +32,9 @@ export async function apiRequest<T = any>(
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    // If unauthorized, broadcast logout to all open tabs to keep session states in sync
+    // If unauthorized, clear local cache and broadcast logout to all open tabs to keep session states in sync
     if (response.status === 401 && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/me')) {
+      invalidateApiCache(undefined, false);
       broadcastLogout();
     }
     throw new ApiError(data.error || 'An unexpected error occurred', response.status);

@@ -16,6 +16,7 @@ export const roomRouter = Router();
 const joinRoomLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 30,
+  keyPrefix: 'room-join',
   message: 'Too many room join attempts. Please try again later.',
 });
 
@@ -24,6 +25,7 @@ roomRouter.use(authenticate);
 roomRouter.get('/', RoomController.getRooms);
 roomRouter.post('/', validateBody(createRoomSchema), RoomController.createRoom);
 roomRouter.post('/join', joinRoomLimiter, validateBody(joinRoomSchema), RoomController.joinRoom);
+roomRouter.post('/:id/join', joinRoomLimiter, RoomController.joinPublicRoom);
 roomRouter.get('/:id', RoomController.getRoomDetails);
 roomRouter.patch('/:id', validateBody(updateRoomSchema), RoomController.updateRoom);
 roomRouter.delete('/:id', RoomController.deleteRoom);

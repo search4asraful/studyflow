@@ -7,9 +7,12 @@ import gsap from 'gsap';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   Clock,
   GripVertical,
+  LayoutGrid,
+  List,
   Loader2,
   Pencil,
   Plus,
@@ -27,6 +30,7 @@ import { triggerConfetti } from '../../lib/confetti';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { EditTaskModal } from './EditTaskModal';
+import { AssigneeStack, getTaskAssignees } from './AssigneeStack';
 import { toast } from 'sonner';
 
 export interface WorkspaceKanbanProps {
@@ -47,6 +51,9 @@ export interface WorkspaceKanbanProps {
   activeTaskId?: string | null;
   onSelectFocusTask?: (task: Task) => void;
   showDelete?: boolean;
+  viewMode?: 'board' | 'list';
+  onViewModeChange?: (mode: 'board' | 'list') => void;
+  showViewToggle?: boolean;
 }
 
 
@@ -113,7 +120,20 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
   activeTaskId,
   onSelectFocusTask,
   showDelete = true,
+  viewMode: controlledViewMode,
+  onViewModeChange,
+  showViewToggle = true,
 }) => {
+  const [internalViewMode, setInternalViewMode] = useState<'board' | 'list'>('board');
+  const activeViewMode = controlledViewMode ?? internalViewMode;
+  const setViewMode = (mode: 'board' | 'list') => {
+    if (onViewModeChange) {
+      onViewModeChange(mode);
+    } else {
+      setInternalViewMode(mode);
+    }
+  };
+  const [listStatusFilter, setListStatusFilter] = useState<'ACTIVE' | 'ALL' | 'COMPLETED'>('ALL');
   // Use prop tasks if provided, otherwise empty array
   const [localTasks, setLocalTasks] = useState<Task[]>(() => {
     return propTasks !== undefined ? propTasks : [];
@@ -132,7 +152,7 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
   const canUserManageTask = (task: Task): boolean => {
     if (!currentUserId) return true;
     if (task.createdById === currentUserId) return true;
-    if (task.assigneeId === currentUserId || task.assignee?.id === currentUserId) return true;
+    if (task.assigneeId === currentUserId || task.assignee?.id === currentUserId || task.assignees?.some((a) => a.id === currentUserId)) return true;
     if (currentUserRole === 'OWNER' || (roomOwnerId && roomOwnerId === currentUserId)) return true;
     if (currentUserRole === 'MODERATOR') return true;
     const userMember = members.find((m) => m.userId === currentUserId);
@@ -213,7 +233,8 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
         !q ||
         t.title.toLowerCase().includes(q) ||
         (t.description && t.description.toLowerCase().includes(q)) ||
-        (t.assignee && t.assignee.name.toLowerCase().includes(q));
+        (t.assignee && t.assignee.name.toLowerCase().includes(q)) ||
+        (t.assignees && t.assignees.some((a) => a.name.toLowerCase().includes(q)));
 
       const matchesPriority = priorityFilter === 'ALL' || t.priority === priorityFilter;
       return matchesSearch && matchesPriority;
@@ -430,7 +451,7 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
               placeholder="Filter tasks by title, description, or assignee..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-8 pl-8.5 pr-8 text-xs text-foreground placeholder:text-foreground-muted bg-surface-subtle hover:bg-surface-elevated/70 border border-border rounded-xl focus:border-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-focus transition-[border-color,background-color] duration-150 shadow-2xs"
+              className="w-full h-8.5 pl-8.5 pr-8 text-xs sm:text-[13px] text-foreground placeholder:text-foreground-muted bg-surface-subtle hover:bg-surface-elevated/70 border border-border rounded-xl focus:border-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-focus transition-[border-color,background-color] duration-150 shadow-2xs"
             />
             {searchQuery && (
               <button
@@ -444,70 +465,119 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
             )}
           </div>
 
-          {/* Priority Filter Segmented Chips (clean without redundant counts) */}
-          <div className="flex items-center gap-1 shrink-0 overflow-x-auto pb-0.5 sm:pb-0">
-            {[
-              { id: 'ALL', label: 'All', dot: null },
-              { id: 'URGENT', label: 'Urgent', dot: 'bg-rose-500' },
-              { id: 'HIGH', label: 'High', dot: 'bg-orange-500' },
-              { id: 'MEDIUM', label: 'Med', dot: 'bg-amber-400' },
-              { id: 'LOW', label: 'Low', dot: 'bg-slate-400' },
-            ].map((p) => {
-              const isSelected = priorityFilter === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setPriorityFilter(p.id)}
-                  className={cn(
-                    'h-8 px-2.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap border select-none active:scale-95',
-                    isSelected
-                      ? 'bg-accent text-white border-accent shadow-xs font-semibold'
-                      : 'bg-surface-subtle hover:bg-surface-elevated text-foreground-secondary border-border/70 hover:border-accent/40 hover:text-foreground'
-                  )}
-                  title={`Filter by ${p.label} priority`}
-                >
-                  {p.dot && (
-                    <span
-                      className={cn(
-                        'w-1.5 h-1.5 rounded-full shrink-0',
-                        isSelected ? 'bg-white' : p.dot
-                      )}
-                    />
-                  )}
-                  <span>{p.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Single Authoritative Add Task CTA */}
-          {onOpenCreateModal && (
-            <Button
-              onClick={onOpenCreateModal}
-              size="sm"
-              className="h-8 px-3.5 btn-primary bg-accent hover:bg-accent-hover active:scale-95 text-white shadow-xs rounded-xl font-semibold text-xs gap-1.5 whitespace-nowrap cursor-pointer transition-all shrink-0"
+          {/* Compact Controls Group: Priority Filter Pill + View Toggle + Add Task */}
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 flex-wrap">
+            {/* Single Compact Priority Filter Pill */}
+            <div
+              className={cn(
+                'relative inline-flex items-center h-8 rounded-xl border transition-colors',
+                priorityFilter !== 'ALL'
+                  ? 'bg-accent/10 border-accent/40 text-accent'
+                  : 'bg-surface-subtle hover:bg-surface-elevated border-border/80 text-foreground-secondary'
+              )}
+              title="Filter by priority"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Task</span>
-            </Button>
-          )}
+              <span
+                className={cn(
+                  'w-2 h-2 rounded-full ml-2.5 shrink-0 pointer-events-none',
+                  priorityFilter === 'URGENT'
+                    ? 'bg-rose-500'
+                    : priorityFilter === 'HIGH'
+                      ? 'bg-orange-500'
+                      : priorityFilter === 'MEDIUM'
+                        ? 'bg-amber-400'
+                        : priorityFilter === 'LOW'
+                          ? 'bg-slate-400'
+                          : 'bg-foreground-muted/50'
+                )}
+              />
+              <select
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value)}
+                aria-label="Filter by priority"
+                className="h-full pl-1.5 pr-6 text-xs sm:text-[13px] font-medium bg-transparent text-inherit focus:outline-hidden cursor-pointer appearance-none"
+              >
+                <option value="ALL" className="bg-surface text-foreground">
+                  All Priorities
+                </option>
+                <option value="URGENT" className="bg-surface text-foreground">
+                  Urgent
+                </option>
+                <option value="HIGH" className="bg-surface text-foreground">
+                  High
+                </option>
+                <option value="MEDIUM" className="bg-surface text-foreground">
+                  Medium
+                </option>
+                <option value="LOW" className="bg-surface text-foreground">
+                  Low
+                </option>
+              </select>
+              <span className="pointer-events-none absolute right-2 text-[9px] opacity-60">▾</span>
+            </div>
+
+            {/* View Mode Toggle (List | Kanban) */}
+            {showViewToggle && (
+              <div className="inline-flex items-center p-0.5 rounded-xl bg-surface-subtle border border-border/80 text-xs shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={cn(
+                    'h-7 px-2.5 rounded-lg font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer',
+                    activeViewMode === 'list'
+                      ? 'bg-surface-elevated text-foreground shadow-2xs font-semibold border border-border/60'
+                      : 'text-foreground-muted hover:text-foreground border border-transparent'
+                  )}
+                  title="List View"
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span>List</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('board')}
+                  className={cn(
+                    'h-7 px-2.5 rounded-lg font-medium inline-flex items-center gap-1.5 transition-all cursor-pointer',
+                    activeViewMode === 'board'
+                      ? 'bg-surface-elevated text-foreground shadow-2xs font-semibold border border-border/60'
+                      : 'text-foreground-muted hover:text-foreground border border-transparent'
+                  )}
+                  title="Kanban Board View"
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>Kanban</span>
+                </button>
+              </div>
+            )}
+
+            {/* Single Authoritative Add Task CTA */}
+            {onOpenCreateModal && (
+              <Button
+                onClick={onOpenCreateModal}
+                size="sm"
+                className="h-8 px-3.5 btn-primary bg-accent hover:bg-accent-hover active:scale-95 text-white shadow-xs rounded-xl font-semibold text-xs gap-1.5 whitespace-nowrap cursor-pointer transition-all shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Task</span>
+              </Button>
+            )}
+          </div>
         </div>
 
-        {/* Clean Sprint Progress Strip without duplicate column status counts */}
+        {/* Sprint Progress Strip */}
         <div className="pt-2 border-t border-border/50 space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="flex items-center gap-1.5 font-semibold text-foreground text-xs">
+          <div className="flex items-center justify-between text-xs sm:text-[13px]">
+            <span className="flex items-center gap-1.5 font-semibold text-foreground">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>Sprint Progress</span>
             </span>
 
             {/* Resolution Counter & Percent Badge */}
             <div className="flex items-center gap-2 font-mono text-xs">
-              <span className="text-foreground-secondary text-[11px]">
+              <span className="text-foreground-secondary text-xs">
                 <strong className="text-foreground font-semibold">{completedTasksCount}</strong>/{totalTasksCount} resolved
               </span>
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/30 shadow-2xs">
+              <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-500/15 text-emerald-500 dark:text-emerald-400 border border-emerald-500/30 shadow-2xs">
                 {progressPercent}%
               </span>
             </div>
@@ -524,8 +594,241 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
         </div>
       </div>
 
-      {/* Mobile Column Tabs Bar (< md) */}
-      <div className="flex md:hidden items-center p-1 bg-surface-subtle/90 rounded-xl border border-border/80 gap-1 shrink-0">
+      {activeViewMode === 'list' ? (
+        <div className="flex-1 flex flex-col min-h-0 gap-2.5">
+          {/* Compact Status Filter Strip for List View */}
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-surface-subtle border border-border/80 text-xs">
+              {(['ALL', 'ACTIVE', 'COMPLETED'] as const).map((filter) => (
+                <button
+                  key={filter}
+                  type="button"
+                  onClick={() => setListStatusFilter(filter)}
+                  className={cn(
+                    'px-2.5 py-0.5 rounded-md font-medium transition-colors cursor-pointer',
+                    listStatusFilter === filter
+                      ? 'bg-surface-elevated text-foreground shadow-2xs font-semibold'
+                      : 'text-foreground-muted hover:text-foreground'
+                  )}
+                >
+                  {filter === 'ALL' ? 'All' : filter === 'ACTIVE' ? 'Active' : 'Done'}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs font-mono text-foreground-muted">
+              {
+                filteredTasks.filter((t) =>
+                  listStatusFilter === 'ACTIVE'
+                    ? t.status !== 'COMPLETED'
+                    : listStatusFilter === 'COMPLETED'
+                      ? t.status === 'COMPLETED'
+                      : true
+                ).length
+              }{' '}
+              tasks
+            </span>
+          </div>
+
+          {/* Unified Flat List Rows */}
+          <div className="space-y-1.5 flex-1 overflow-y-auto pr-0.5">
+            {(() => {
+              const listTasks = filteredTasks.filter((t) =>
+                listStatusFilter === 'ACTIVE'
+                  ? t.status !== 'COMPLETED'
+                  : listStatusFilter === 'COMPLETED'
+                    ? t.status === 'COMPLETED'
+                    : true
+              );
+
+              if (listTasks.length === 0) {
+                return (
+                  <div className="py-12 text-center text-foreground-muted space-y-1.5 rounded-2xl border border-dashed border-border/70 bg-surface-subtle/30">
+                    <p className="text-xs font-medium text-foreground-secondary">
+                      No tasks match your current filters
+                    </p>
+                    {onOpenCreateModal && (
+                      <button
+                        type="button"
+                        onClick={onOpenCreateModal}
+                        className="text-xs text-accent font-semibold hover:underline cursor-pointer pt-1"
+                      >
+                        + Add task
+                      </button>
+                    )}
+                  </div>
+                );
+              }
+
+              return listTasks.map((task) => {
+                const isCompleted = task.status === 'COMPLETED';
+                const isFocus = activeTaskId === task.id;
+                const canManage = canUserManageTask(task);
+                const canDelete = canUserDeleteTask(task);
+                const isClaiming = claimingTaskIds.has(task.id);
+
+                return (
+                  <div
+                    key={task.id}
+                    className={cn(
+                      'group px-3 py-2.5 rounded-xl transition-all duration-150 flex items-center justify-between gap-3 border',
+                      isFocus
+                        ? 'bg-accent/10 border-accent/40 shadow-xs'
+                        : isCompleted
+                          ? 'bg-surface-subtle/50 border-border/40 opacity-75 hover:opacity-100'
+                          : 'bg-surface-subtle hover:bg-surface-elevated border-border/60 hover:border-border'
+                    )}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!canManage) {
+                            toast.error('Only the task creator, assignee, room host, or moderator can update this task');
+                            return;
+                          }
+                          handleMoveTaskStatus(task.id, isCompleted ? 'TODO' : 'COMPLETED');
+                        }}
+                        className={cn(
+                          'w-4.5 h-4.5 rounded-md border flex items-center justify-center transition-colors cursor-pointer shrink-0',
+                          isCompleted
+                            ? 'bg-emerald-500 border-emerald-500 text-white'
+                            : 'border-border-focus hover:border-emerald-400 text-transparent hover:text-emerald-400'
+                        )}
+                        title={isCompleted ? 'Mark incomplete' : 'Mark complete'}
+                      >
+                        <Check className="w-3 h-3 stroke-3" />
+                      </button>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                          <span
+                            className={cn(
+                              'text-[13px] sm:text-sm font-medium truncate',
+                              isCompleted
+                                ? 'line-through text-foreground-muted'
+                                : isFocus
+                                  ? 'text-accent font-semibold'
+                                  : 'text-foreground'
+                            )}
+                            title={task.title}
+                          >
+                            {task.title}
+                          </span>
+                          <span
+                            className={cn(
+                              'inline-flex text-[10px] font-mono font-semibold uppercase px-1.5 py-0.2 rounded border shrink-0',
+                              task.priority === 'URGENT'
+                                ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                                : task.priority === 'HIGH'
+                                  ? 'bg-orange-500/15 text-orange-400 border-orange-500/30'
+                                  : task.priority === 'MEDIUM'
+                                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                    : 'bg-surface text-foreground-muted border-border/70'
+                            )}
+                          >
+                            {task.priority}
+                          </span>
+                          <span className="hidden md:inline-flex text-[10px] font-mono uppercase px-1.5 py-0.2 rounded bg-surface border border-border/70 text-foreground-muted shrink-0">
+                            {task.status.replace('_', ' ')}
+                          </span>
+                        </div>
+                        {task.description && (
+                          <p className="text-xs text-foreground-muted truncate mt-0.5">
+                            {task.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {getTaskAssignees(task).length > 0 ? (
+                        <AssigneeStack
+                          task={task}
+                          currentUserId={currentUserId}
+                          className="hidden sm:inline-flex"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isClaiming}
+                          onClick={() => handleClaimTask(task.id)}
+                          className="text-[10px] font-medium text-accent hover:underline cursor-pointer hidden sm:inline"
+                        >
+                          {isClaiming ? 'Claiming...' : 'Claim'}
+                        </button>
+                      )}
+
+                      {task.dueDate && (
+                        <span className="hidden lg:inline-flex items-center gap-1 text-[10px] font-mono text-foreground-muted">
+                          <Clock className="w-3 h-3 text-accent" />
+                          {format(new Date(task.dueDate), 'MMM d')}
+                        </span>
+                      )}
+
+                      {onSelectFocusTask && !isCompleted && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectFocusTask(task)}
+                          className={cn(
+                            'h-6 px-2 rounded-md text-[10px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer border active:scale-95 select-none',
+                            isFocus
+                              ? 'bg-accent text-white border-accent shadow-xs'
+                              : 'bg-surface-subtle hover:bg-surface-elevated text-foreground-muted hover:text-accent border-border/80'
+                          )}
+                          title={isFocus ? 'Deselect focus target' : 'Focus on this task during timer'}
+                        >
+                          <Target className="w-2.5 h-2.5" />
+                          <span className="hidden xs:inline">{isFocus ? 'Focusing' : 'Focus'}</span>
+                        </button>
+                      )}
+
+                      {showRoomLink && task.roomId && (
+                        <Link
+                          href={`/rooms/${task.roomId}`}
+                          className="h-6 px-2 rounded-md text-[10px] font-semibold inline-flex items-center gap-1 bg-surface-subtle hover:bg-surface-elevated text-foreground-secondary hover:text-accent border border-border/80 transition-colors"
+                          title="Open Study Room"
+                        >
+                          <span className="hidden sm:inline">Room</span>
+                          <ArrowRight className="w-2.5 h-2.5" />
+                        </Link>
+                      )}
+
+                      <div className="flex items-center gap-0.5 opacity-70 group-hover:opacity-100 transition-opacity">
+                        {canManage && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (onEditTask) onEditTask(task);
+                              else setEditingTask(task);
+                            }}
+                            className="p-1 rounded text-foreground-muted hover:text-accent hover:bg-surface-subtle transition-colors cursor-pointer"
+                            title="Edit task"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                        )}
+                        {showDelete && canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTask(task.id)}
+                            className="p-1 rounded text-foreground-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                            title="Delete task"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Mobile Column Tabs Bar (< md) */}
+          <div className="flex md:hidden items-center p-1 bg-surface-subtle/90 rounded-xl border border-border/80 gap-1 shrink-0">
         {KANBAN_COLUMNS.map((col) => {
           const colTasksCount = filteredTasks.filter((t) => t.status === col.id).length;
           const isActive = activeMobileColumn === col.id;
@@ -670,13 +973,13 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
               <div className="flex items-center justify-between mb-2 shrink-0">
                 <div className="flex items-center gap-1.5">
                   <span className={cn('w-2 h-2 rounded-full', col.dotColor)} />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  <h3 className="text-[13px] font-bold uppercase tracking-wider text-foreground">
                     {col.title}
                   </h3>
                 </div>
                 <span
                   className={cn(
-                    'text-[10px] font-mono px-1.5 py-0.2 rounded-full border font-bold',
+                    'text-[11px] font-mono px-1.5 py-0.2 rounded-full border font-bold',
                     col.badgeStyle
                   )}
                 >
@@ -726,6 +1029,8 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
           );
         })}
       </div>
+        </>
+      )}
 
       {/* Modal for Editing Tasks */}
       <EditTaskModal
@@ -734,6 +1039,16 @@ export const WorkspaceKanban: React.FC<WorkspaceKanbanProps> = ({
         onSubmit={handleSaveEditedTask}
         task={editingTask}
         members={members}
+        canAssignMultiple={Boolean(
+          currentUserRole === 'OWNER' ||
+            currentUserRole === 'MODERATOR' ||
+            (roomOwnerId && currentUserId && roomOwnerId === currentUserId) ||
+            members.some(
+              (m) =>
+                m.userId === currentUserId &&
+                (m.role === 'OWNER' || m.role === 'MODERATOR')
+            )
+        )}
       />
     </div>
   );
@@ -776,11 +1091,6 @@ const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
   onSelectFocus,
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
-
-  const isAssignedToCurrentUser = Boolean(
-    currentUserId &&
-      (task.assigneeId === currentUserId || task.assignee?.id === currentUserId)
-  );
 
   const priorityStyles: Record<
     TaskPriority,
@@ -836,10 +1146,10 @@ const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
       onDragStart={canManage ? onDragStart : undefined}
       onDragEnd={canManage ? onDragEnd : undefined}
       className={cn(
-        'group relative overflow-hidden rounded-xl p-2.5 sm:p-3 transition-all duration-200 shadow-2xs border select-none',
+        'group relative overflow-hidden rounded-xl transition-all duration-200 shadow-2xs border select-none',
         isCompleted
-          ? 'bg-surface-elevated/70 hover:bg-surface-elevated border-border/70 hover:border-emerald-500/50'
-          : 'bg-surface-elevated/90 hover:bg-surface-elevated border-border hover:border-accent/60',
+          ? 'p-2 bg-surface-elevated/60 hover:bg-surface-elevated border-border/60 hover:border-emerald-500/40'
+          : 'p-2.5 sm:p-3 bg-surface-elevated/90 hover:bg-surface-elevated border-border hover:border-accent/60',
         canManage ? 'cursor-grab active:cursor-grabbing' : 'cursor-default',
         isDragging && 'opacity-40 scale-[1.02] shadow-2xl rotate-1 border-accent ring-2 ring-accent/40',
         !isCompleted && pConfig.glow
@@ -853,6 +1163,90 @@ const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
         )}
       />
 
+      {isCompleted ? (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <h4
+                className="text-xs font-medium text-foreground-muted line-through decoration-foreground-muted/60 truncate flex-1 min-w-0"
+                title={task.title}
+              >
+                {task.title}
+              </h4>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {canManage && prevStatus && (
+                <button
+                  type="button"
+                  draggable={false}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onMoveStatus(task.id, prevStatus);
+                  }}
+                  className="md:hidden text-foreground-muted hover:text-accent p-1 rounded-md transition-colors cursor-pointer"
+                  title="Reopen task"
+                >
+                  <ArrowLeft className="w-3 h-3" />
+                </button>
+              )}
+              {canManage && onEdit && (
+                <button
+                  type="button"
+                  draggable={false}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit(task);
+                  }}
+                  className="text-foreground-muted hover:text-accent hover:bg-accent/10 p-1 rounded-md transition-colors cursor-pointer opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                  title="Edit task"
+                >
+                  <Pencil className="w-3 h-3" />
+                </button>
+              )}
+              {canManage && canDelete && onDelete && (
+                <button
+                  type="button"
+                  draggable={false}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(task.id);
+                  }}
+                  className="text-foreground-muted hover:text-rose-500 hover:bg-rose-500/10 p-1 rounded-md transition-colors cursor-pointer opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                  title="Delete task"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {(getTaskAssignees(task).length > 0 || task.dueDate) && (
+            <div className="flex items-center justify-between gap-2 pl-5 text-[10px] text-foreground-muted">
+              <div className="min-w-0">
+                {getTaskAssignees(task).length > 0 && (
+                  <AssigneeStack task={task} currentUserId={currentUserId} />
+                )}
+              </div>
+              {task.dueDate && (
+                <span
+                  className="flex items-center gap-1 font-mono shrink-0"
+                  title={`Due: ${format(new Date(task.dueDate), 'PPP')}`}
+                >
+                  <Clock className="w-2.5 h-2.5 text-accent" />
+                  <span>{format(new Date(task.dueDate), 'MMM d')}</span>
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+
       {/* Priority Pill & Card Actions Header */}
       <div className="flex items-center justify-between gap-1.5 mb-1.5">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
@@ -865,7 +1259,7 @@ const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
 
           <span
             className={cn(
-              'text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border shrink-0',
+              'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border shrink-0',
               pConfig.badge
             )}
           >
@@ -873,7 +1267,7 @@ const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
           </span>
 
           {isActiveFocus && (
-            <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold text-accent bg-accent/15 border border-accent/30 px-1.5 py-0.5 rounded animate-pulse shrink-0">
+            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-accent bg-accent/15 border border-accent/30 px-1.5 py-0.5 rounded animate-pulse shrink-0">
               <Target className="w-2.5 h-2.5" />
               <span>Focusing</span>
             </span>
@@ -943,7 +1337,7 @@ const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
         )}
         <h4
           className={cn(
-            'text-xs font-semibold leading-snug flex-1 min-w-0',
+            'text-[13px] font-semibold leading-snug flex-1 min-w-0',
             isCompleted
               ? 'text-foreground-muted line-through decoration-foreground-muted/60'
               : 'text-foreground'
@@ -958,7 +1352,7 @@ const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
       {task.description && (
         <p
           className={cn(
-            'text-[11px] mt-1 line-clamp-2 leading-relaxed',
+            'text-xs mt-1 line-clamp-2 leading-relaxed',
             isCompleted ? 'text-foreground-muted/75' : 'text-foreground-secondary'
           )}
         >
@@ -967,31 +1361,10 @@ const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
       )}
 
       {/* Assignee & Meta Strip */}
-      <div className="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-border/40 text-[10px] text-foreground-muted">
+      <div className="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-border/40 text-[11px] text-foreground-muted">
         <div className="flex items-center gap-1.5 min-w-0">
-          {task.assignee ? (
-            <div className="flex items-center gap-1.5 min-w-0">
-              {task.assignee.avatarUrl ? (
-                <img
-                  src={task.assignee.avatarUrl}
-                  alt={task.assignee.name}
-                  className="w-4 h-4 rounded-full object-cover border border-border shrink-0"
-                />
-              ) : (
-                <div className="w-4 h-4 rounded-full bg-accent/20 border border-accent/40 flex items-center justify-center text-[8px] text-accent font-bold shrink-0">
-                  {task.assignee.name.charAt(0)}
-                </div>
-              )}
-              {isAssignedToCurrentUser ? (
-                <span className="inline-flex items-center text-[9px] font-semibold text-accent bg-accent/10 px-1.5 py-0.2 rounded border border-accent/20 shrink-0">
-                  You
-                </span>
-              ) : (
-                <span className="truncate max-w-24 text-foreground-secondary text-[10px] font-medium">
-                  {task.assignee.name}
-                </span>
-              )}
-            </div>
+          {getTaskAssignees(task).length > 0 ? (
+            <AssigneeStack task={task} currentUserId={currentUserId} />
           ) : onClaim ? (
             <button
               type="button"
@@ -1089,6 +1462,8 @@ const KanbanTaskCard: React.FC<KanbanTaskCardProps> = ({
             </button>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

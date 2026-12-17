@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '../../stores/authStore';
+import { useUIStore } from '../../stores/uiStore';
+import { CreateRoomModal } from '../rooms/CreateRoomModal';
 import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
 import { MobileNav } from './MobileNav';
@@ -20,6 +22,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children, fullWidth = false 
   const isLoading = useAuthStore((s) => s.isLoading);
   const isInitialized = useAuthStore((s) => s.isInitialized);
   const checkAuth = useAuthStore((s) => s.checkAuth);
+  const isCreateRoomModalOpen = useUIStore((s) => s.isCreateRoomModalOpen);
+  const closeCreateRoomModal = useUIStore((s) => s.closeCreateRoomModal);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -72,6 +76,10 @@ export const AppShell: React.FC<AppShellProps> = ({ children, fullWidth = false 
         </div>
       </div>
       {!fullWidth && <MobileNav />}
+      <CreateRoomModal
+        isOpen={isCreateRoomModalOpen}
+        onClose={closeCreateRoomModal}
+      />
     </div>
   );
 };

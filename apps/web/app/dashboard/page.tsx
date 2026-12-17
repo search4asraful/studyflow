@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { AppShell } from '../../components/layout/AppShell';
 import { useAuthStore } from '../../stores/authStore';
+import { useUIStore } from '../../stores/uiStore';
 import {
   apiRequest,
   cachedApiRequest,
@@ -44,6 +45,7 @@ const PRIORITY_META: Record<string, { label: string; className: string }> = {
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user);
+  const openCreateRoomModal = useUIStore((s) => s.openCreateRoomModal);
   const profile = useAuthStore((s) => s.profile);
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [rooms, setRooms] = useState<StudyRoom[]>([]);
@@ -196,12 +198,10 @@ export default function DashboardPage() {
                 Browse rooms
               </Button>
             </Link>
-            <Link href="/rooms/create">
-              <Button variant="primary" size="md" className="h-9">
-                <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>New room</span>
-              </Button>
-            </Link>
+            <Button variant="primary" size="md" className="h-9" onClick={openCreateRoomModal}>
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>New room</span>
+            </Button>
           </div>
         </header>
 
@@ -323,11 +323,9 @@ export default function DashboardPage() {
                   Create a room or join one with an invite code to start a synchronized session.
                 </p>
                 <div className="pt-2">
-                  <Link href="/rooms/create">
-                    <Button size="sm" variant="secondary">
-                      Create room
-                    </Button>
-                  </Link>
+                  <Button size="sm" variant="secondary" onClick={openCreateRoomModal}>
+                    Create room
+                  </Button>
                 </div>
               </div>
             ) : (

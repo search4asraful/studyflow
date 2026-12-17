@@ -21,11 +21,28 @@ const inFlightRequests = new Map<string, Promise<any>>();
 // Listeners for background revalidations: endpoint -> Set<callback>
 const revalidateListeners = new Map<string, Set<(data: any) => void>>();
 
+function getCacheScope(): string {
+  if (typeof window === 'undefined') return 'anon';
+  try {
+    const raw = window.localStorage.getItem('studyflow-auth-storage');
+    if (!raw) return 'anon';
+    const parsed = JSON.parse(raw);
+    const userId = parsed?.state?.user?.id;
+    return typeof userId === 'string' && userId ? userId : 'anon';
+  } catch {
+    return 'anon';
+  }
+}
+
+function getScopedKey(key: string): string {
+  return `${getCacheScope()}:${key}`;
+}
+
 // Hydrate from sessionStorage if available
-function getSessionStorageItem<T>(key: string): CacheEntry<T> | null {
+function getSessionStorageItem<T>(scopedKey: string): CacheEntry<T> | null {
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(`sf_cache_${key}`);
+    const raw = window.sessionStorage.getItem(`sf_cache_${scopedKey}`);
     if (!raw) return null;
     return JSON.parse(raw);
   } catch {
@@ -33,10 +50,10 @@ function getSessionStorageItem<T>(key: string): CacheEntry<T> | null {
   }
 }
 
-function setSessionStorageItem<T>(key: string, entry: CacheEntry<T>): void {
+function setSessionStorageItem<T>(scopedKey: string, entry: CacheEntry<T>): void {
   if (typeof window === 'undefined') return;
   try {
-    window.sessionStorage.setItem(`sf_cache_${key}`, JSON.stringify(entry));
+    window.sessionStorage.setItem(`sf_cache_${scopedKey}`, JSON.stringify(entry));
   } catch {
     // Ignore quota errors
   }
@@ -94,16 +111,17 @@ export async function cachedApiRequest<T = any>(
 
   const { staleTime = 20_000, maxAge = 180_000 } = cacheOptions;
   const now = Date.now();
+  const scopedKey = getScopedKey(endpoint);
 
   // 1. Check memory cache first
-  let cached = memoryCache.get(endpoint) as CacheEntry<T> | undefined;
+  let cached = memoryCache.get(scopedKey) as CacheEntry<T> | undefined;
 
   // 2. Fall back to sessionStorage if memory cache missed (e.g. after soft reload or navigation)
   if (!cached) {
-    const sessionEntry = getSessionStorageItem<T>(endpoint);
+    const sessionEntry = getSessionStorageItem<T>(scopedKey);
     if (sessionEntry && now - sessionEntry.timestamp < maxAge) {
       cached = sessionEntry;
-      memoryCache.set(endpoint, sessionEntry);
+      memoryCache.set(scopedKey, sessionEntry);
     }
   }
 
@@ -115,16 +133,16 @@ export async function cachedApiRequest<T = any>(
   // 4. Background revalidation helper
   const revalidate = async (): Promise<T> => {
     // Check if a request for this endpoint is already in flight
-    if (inFlightRequests.has(endpoint)) {
-      return inFlightRequests.get(endpoint)!;
+    if (inFlightRequests.has(scopedKey)) {
+      return inFlightRequests.get(scopedKey)!;
     }
 
     const fetchPromise = (async () => {
       try {
         const data = await apiRequest<T>(endpoint, options);
         const entry: CacheEntry<T> = { data, timestamp: Date.now() };
-        memoryCache.set(endpoint, entry);
-        setSessionStorageItem(endpoint, entry);
+        memoryCache.set(scopedKey, entry);
+        setSessionStorageItem(scopedKey, entry);
 
         // Notify any active components subscribed to this endpoint
         const listeners = revalidateListeners.get(endpoint);
@@ -134,11 +152,11 @@ export async function cachedApiRequest<T = any>(
 
         return data;
       } finally {
-        inFlightRequests.delete(endpoint);
+        inFlightRequests.delete(scopedKey);
       }
     })();
 
-    inFlightRequests.set(endpoint, fetchPromise);
+    inFlightRequests.set(scopedKey, fetchPromise);
     return fetchPromise;
   };
 
@@ -202,12 +220,13 @@ export function invalidateApiCache(pattern?: string, shouldBroadcast: boolean = 
  * Optimistically mutate cache in memory and storage immediately
  */
 export function mutateApiCache<T>(key: string, updater: (oldData: T | undefined) => T): void {
-  let current = memoryCache.get(key) as CacheEntry<T> | undefined;
+  const scopedKey = getScopedKey(key);
+  let current = memoryCache.get(scopedKey) as CacheEntry<T> | undefined;
   if (!current) {
-    const sessionEntry = getSessionStorageItem<T>(key);
+    const sessionEntry = getSessionStorageItem<T>(scopedKey);
     if (sessionEntry) {
       current = sessionEntry;
-      memoryCache.set(key, sessionEntry);
+      memoryCache.set(scopedKey, sessionEntry);
     }
   }
 
@@ -215,8 +234,8 @@ export function mutateApiCache<T>(key: string, updater: (oldData: T | undefined)
   if (newData === undefined) return;
 
   const entry: CacheEntry<T> = { data: newData, timestamp: Date.now() };
-  memoryCache.set(key, entry);
-  setSessionStorageItem(key, entry);
+  memoryCache.set(scopedKey, entry);
+  setSessionStorageItem(scopedKey, entry);
 
   const listeners = revalidateListeners.get(key);
   if (listeners) {

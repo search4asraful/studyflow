@@ -1,13 +1,16 @@
 import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
 import { AuthService } from '../services/authService';
 import { env } from '../config/env';
 
-const isProd = env.NODE_ENV === 'production';
+const isSecureCookie = !env.IS_LOCAL_DEV;
+const sameSitePolicy: 'lax' | 'strict' | 'none' =
+  env.COOKIE_SAME_SITE === 'none' && isSecureCookie ? 'none' : env.COOKIE_SAME_SITE === 'none' ? 'lax' : env.COOKIE_SAME_SITE;
 
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  secure: isProd,
-  sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+  secure: isSecureCookie,
+  sameSite: sameSitePolicy,
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 
@@ -38,12 +41,30 @@ export class AuthController {
     }
   }
 
-  static async logout(_req: Request, res: Response, next: NextFunction) {
+  static async logout(req: Request, res: Response, next: NextFunction) {
     try {
+      let token = req.cookies?.access_token;
+      if (!token && req.headers.authorization?.startsWith('Bearer ')) {
+        token = req.headers.authorization.split(' ')[1];
+      }
+
+      if (token) {
+        try {
+          const decoded = jwt.verify(token, env.JWT_SECRET, {
+            algorithms: ['HS256'],
+          }) as Partial<{ userId: string }>;
+          if (typeof decoded.userId === 'string' && decoded.userId) {
+            await AuthService.revokeTokens(decoded.userId);
+          }
+        } catch {
+          // Ignore invalid/expired tokens on logout so cookies are still cleared
+        }
+      }
+
       res.clearCookie('access_token', {
         httpOnly: true,
-        secure: isProd,
-        sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+        secure: isSecureCookie,
+        sameSite: sameSitePolicy,
       });
       res.status(200).json({
         success: true,

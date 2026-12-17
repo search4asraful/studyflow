@@ -10,6 +10,7 @@ interface RateLimitOptions {
   max: number;
   message?: string;
   maxBuckets?: number;
+  keyPrefix?: string;
 }
 
 function normalizeRateLimitPath(baseUrl: string, path: string): string {
@@ -61,8 +62,8 @@ export function createRateLimiter(options: RateLimitOptions) {
 
   return (req: Request, res: Response, next: NextFunction) => {
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    const normalizedPath = normalizeRateLimitPath(req.baseUrl, req.path);
-    const key = `${clientIp}:${normalizedPath}`;
+    const routeKey = options.keyPrefix ?? normalizeRateLimitPath(req.baseUrl, req.path);
+    const key = `${clientIp}:${routeKey}`;
     const now = Date.now();
 
     let bucket = buckets.get(key);

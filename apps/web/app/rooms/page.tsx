@@ -13,7 +13,9 @@ import {
 import { StudyRoom } from '@studyflow/shared';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { CreateRoomModal } from '../../components/rooms/CreateRoomModal';
+import { EditRoomModal } from '../../components/rooms/EditRoomModal';
+import { useAuthStore } from '../../stores/authStore';
+import { useUIStore } from '../../stores/uiStore';
 import {
   Plus,
   Users,
@@ -24,6 +26,7 @@ import {
   Search,
   Copy,
   Check,
+  Pencil,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -39,13 +42,15 @@ function RoomsContent() {
   const [searchFilter, setSearchFilter] = useState('');
   const [filterType, setFilterType] = useState<'ALL' | 'PUBLIC' | 'PRIVATE'>('ALL');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(searchParams.get('create') === 'true');
+  const openCreateRoomModal = useUIStore((s) => s.openCreateRoomModal);
+  const [editingRoom, setEditingRoom] = useState<StudyRoom | null>(null);
+  const user = useAuthStore((s) => s.user);
 
   useEffect(() => {
     if (searchParams.get('create') === 'true') {
-      setIsCreateModalOpen(true);
+      openCreateRoomModal();
     }
-  }, [searchParams]);
+  }, [searchParams, openCreateRoomModal]);
 
   useEffect(() => {
     let active = true;
@@ -132,7 +137,7 @@ function RoomsContent() {
         <Button
           variant="primary"
           size="md"
-          onClick={() => setIsCreateModalOpen(true)}
+          onClick={openCreateRoomModal}
           className="gap-2 font-semibold shadow-md shadow-accent/25"
         >
           <Plus className="w-4 h-4" />
@@ -237,18 +242,33 @@ function RoomsContent() {
                     <Badge variant={room.isPrivate ? 'default' : 'accent'} size="sm">
                       {room.isPrivate ? 'Private' : 'Public'}
                     </Badge>
-                    <button
-                      onClick={(e) => handleCopyCode(room.inviteCode, e)}
-                      className="flex items-center gap-1 font-mono text-xs text-foreground-muted hover:text-accent cursor-pointer transition-colors"
-                      title="Click to copy invite code"
-                    >
-                      {copiedCode === room.inviteCode ? (
-                        <Check className="w-3 h-3 text-emerald-400" />
-                      ) : (
-                        <Copy className="w-3 h-3" />
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={(e) => handleCopyCode(room.inviteCode, e)}
+                        className="flex items-center gap-1 font-mono text-xs text-foreground-muted hover:text-accent cursor-pointer transition-colors"
+                        title="Click to copy invite code"
+                      >
+                        {copiedCode === room.inviteCode ? (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        <span>#{room.inviteCode}</span>
+                      </button>
+                      {user?.id && room.ownerId === user.id && (
+                        <button
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setEditingRoom(room);
+                          }}
+                          className="p-1 rounded-md text-foreground-muted hover:text-accent hover:bg-accent/10 cursor-pointer transition-colors"
+                          title="Edit room settings"
+                        >
+                          <Pencil className="w-3 h-3" />
+                        </button>
                       )}
-                      <span>#{room.inviteCode}</span>
-                    </button>
+                    </div>
                   </div>
 
                   <h3 className="text-base font-bold text-foreground leading-snug group-hover:text-accent transition-colors">
@@ -284,10 +304,15 @@ function RoomsContent() {
         )}
       </div>
 
-      {/* Redesigned Create Room Modal */}
-      <CreateRoomModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
+      {/* Edit Room Modal */}
+      <EditRoomModal
+        isOpen={Boolean(editingRoom)}
+        onClose={() => setEditingRoom(null)}
+        room={editingRoom}
+        onSuccess={(updated) => {
+          setRooms((prev) => prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)));
+          setEditingRoom(null);
+        }}
       />
     </div>
   );

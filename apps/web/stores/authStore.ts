@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { SafeUser, UserProfile } from '@studyflow/shared';
-import { apiRequest } from '../lib/api';
+import { apiRequest, invalidateApiCache } from '../lib/api';
 import { broadcastLogout, broadcastLogin } from '../lib/tabSync';
 
 interface AuthState {
@@ -88,7 +88,8 @@ export const useAuthStore = create<AuthState>()(
               isInitialized: true,
             });
           } catch {
-            // If server rejects cookie session, clear client state
+            // If server rejects cookie session, clear client state and API cache
+            invalidateApiCache(undefined, false);
             set({
               user: null,
               profile: null,
@@ -110,6 +111,7 @@ export const useAuthStore = create<AuthState>()(
         } catch {
           // Handled silently
         } finally {
+          invalidateApiCache(undefined, false);
           broadcastLogout();
           set({
             user: null,
